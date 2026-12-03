@@ -75,7 +75,7 @@ export const components: Record<string, string> = {
   "Most popular": "Phổ biến nhất",
   "My Plan": "Gói của tôi",
   "My Profile": "Hồ sơ của tôi",
-  "My Trash": "Thùng rác của tôi",
+  "Trash": "Thùng rác",
   "No original PDF available to preview.": "Không có file PDF gốc để hiển thị preview.",
   "No reason was provided.": "Không có lý do nào được cung cấp.",
   "PDF viewer controls": "Điều khiển trình xem PDF",

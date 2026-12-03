@@ -53,6 +53,7 @@ export const VerifyStudentPage = lazy(() => import("../../screens/VerifyStudent"
 export const SupportRequestsPage = lazy(() => import("../../screens/SupportRequests"));
 export const NewSupportRequestPage = lazy(() => import("../../screens/NewSupportRequest"));
 export const SupportTicketPage = lazy(() => import("../../screens/SupportTicket"));
+export const FeedbackPage = lazy(() => import("../../screens/Feedback"));
 
 /**
  * Warm the chunks a signed-in user is most likely to hit next, once the

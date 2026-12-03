@@ -5,6 +5,7 @@ import { admin } from "./vi/admin";
 import { support } from "./vi/support";
 import { announcements } from "./vi/announcements";
 import { logs } from "./vi/logs";
+import { feedback } from "./vi/feedback";
 
 export const vi: Record<string, string> = {
   ...common,
@@ -12,4 +13,5 @@ export const vi: Record<string, string> = {
   ...support,
   ...announcements,
   ...logs,
+  ...feedback,
 };

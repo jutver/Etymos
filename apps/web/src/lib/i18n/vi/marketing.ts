@@ -32,9 +32,7 @@ export const marketing: Record<string, string> = {
   "AI-writing check": "Kiểm tra văn bản AI",
   "Plain-language explanations": "Giải thích dễ hiểu",
   "Explore features": "Khám phá tính năng",
-  "No card required": "Không cần thẻ",
-  "Pay by VietQR, MoMo or ZaloPay": "Thanh toán qua VietQR, MoMo hoặc ZaloPay",
-  "A full report in about 3 minutes": "Báo cáo đầy đủ trong khoảng 3 phút",
+  "Get a detailed report quickly": "Nhận báo cáo chi tiết nhanh chóng",
   "Etymos · Originality report": "Etymos · Báo cáo tính nguyên bản",
   "Paraphrase caught": "Đã phát hiện diễn ý",
 

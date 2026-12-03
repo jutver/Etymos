@@ -159,6 +159,10 @@
     {
       "source": "/account/support/:number",
       "destination": "/app.html"
+    },
+    {
+      "source": "/feedback",
+      "destination": "/app.html"
     }
   ]
 }

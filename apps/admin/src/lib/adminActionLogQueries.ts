@@ -27,6 +27,7 @@ export const AREAS = {
   accounts: { label: tr("Accounts"), tables: ["profiles"] },
   documents: { label: tr("Documents"), tables: ["documents", "document_versions"] },
   messages: { label: tr("Announcements and messages"), tables: ["announcements", "announcement_emails", "announcement_views"] },
+  feedback: { label: tr("Feedback"), tables: ["feedback_form_config", "feedback_questions"] },
   pricing: { label: tr("Pricing"), tables: ["plan_definitions", "plan_discounts", "discount_codes", "credit_packs"] },
   payments: { label: tr("Orders and payments"), tables: ["checkout_events", "payment_transactions"] },
   support: { label: tr("Support"), tables: ["support_tickets", "support_messages"] },
@@ -113,6 +114,8 @@ const TABLE_THINGS: Record<string, string> = {
   support_tickets: tr("support ticket"),
   support_messages: tr("support message"),
   referral_survey_responses: tr("referral survey answer"),
+  feedback_form_config: tr("feedback form"),
+  feedback_questions: tr("feedback question"),
 };
 
 const VERBS: Record<string, string> = {

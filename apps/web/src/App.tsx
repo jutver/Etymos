@@ -52,6 +52,7 @@ import {
   SupportRequestsPage,
   NewSupportRequestPage,
   SupportTicketPage,
+  FeedbackPage,
 } from "./components/layout/lazyScreens";
 import { TermsGate } from "./components/legal/TermsGate";
 import { ReferralSurvey } from "./components/ReferralSurvey";
@@ -230,6 +231,7 @@ function App() {
               <Route path="/account/support" element={<SupportRequestsPage />} />
               <Route path="/account/support/new" element={<NewSupportRequestPage />} />
               <Route path="/account/support/:number" element={<SupportTicketPage />} />
+              <Route path="/feedback" element={<FeedbackPage />} />
             </Route>
           </Route>
 
