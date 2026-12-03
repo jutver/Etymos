@@ -89,6 +89,22 @@ const FIELD_LABELS: Record<string, string> = {
   email: tr("Email"),
   kind: tr("Type"),
   level: tr("Log level"),
+  is_visible: tr("Visible on user site"),
+  opens_at: tr("Open time"),
+  closes_at: tr("Close time"),
+  allow_multiple_submissions: tr("Allow multiple submissions"),
+  prompt: tr("Prompt"),
+  prompt_vi: tr("Prompt (VI)"),
+  description: tr("Description"),
+  description_vi: tr("Description (VI)"),
+  question_type: tr("Question type"),
+  required: tr("Required"),
+  sort_order: tr("Order"),
+  audience_mode: tr("Target audience"),
+  audience_segments: tr("Customer segments"),
+  audience_emails: tr("Targeted emails"),
+  is_archived: tr("Archived"),
+  config: tr("Question settings"),
 };
 
 const KIND_VALUE_LABELS: Record<string, string> = {
@@ -154,8 +170,15 @@ export function formatHumanFieldLabel(fieldKey: string): string {
 export function formatHumanValue(fieldKey: string, value: unknown): string {
   if (value === undefined) return "—";
   if (value === null || value === "") {
-    if (fieldKey === "starts_at") return t("Immediately");
-    if (fieldKey === "ends_at" || fieldKey === "plan_expires_at" || fieldKey === "expires_at") return t("No end date");
+    if (fieldKey === "starts_at" || fieldKey === "opens_at") return t("Immediately");
+    if (
+      fieldKey === "ends_at" ||
+      fieldKey === "closes_at" ||
+      fieldKey === "plan_expires_at" ||
+      fieldKey === "expires_at"
+    ) {
+      return t("No end date");
+    }
     if (fieldKey === "countdown_to") return t("Off");
     return t("None");
   }

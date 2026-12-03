@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type ComponentProps } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   CaretDown,
+  ChatCenteredText,
   Compass,
   ClockCounterClockwise,
   FolderOpen,
@@ -18,6 +19,7 @@ import { useAuth, displayNameFor } from "../../lib/auth";
 import { UserAvatar } from "../ui/UserAvatar";
 import { supabase } from "@etymos/shared";
 import { t, tr } from "../../lib/i18n";
+import { useFeedback } from "../../lib/feedback";
 import { LanguageSwitcher } from "../LanguageSwitcher";
 import { AnimatePresence, MotionConfig, m, type Variants } from "motion/react";
 import { PillIndicator, usePill } from "../ui/PillIndicator";
@@ -28,7 +30,7 @@ const navLinks = [
   { label: tr("Upload"), href: "/upload", icon: UploadSimple },
   { label: tr("Documents"), href: "/documents", icon: FolderOpen },
   { label: tr("History"), href: "/history", icon: ClockCounterClockwise },
-  { label: tr("My Trash"), href: "/trash", icon: Trash },
+  { label: tr("Trash"), href: "/trash", icon: Trash },
   { label: tr("Support"), href: "/account/support", icon: Lifebuoy },
 ];
 
@@ -74,7 +76,15 @@ function MenuLink(props: ComponentProps<typeof Link>) {
 
 export function AppNav() {
   const location = useLocation();
-  const activeHref = navLinks.find((l) => location.pathname === l.href || location.pathname.startsWith(`${l.href}/`))?.href ?? null;
+  const { can_access_section: canAccessSection } = useFeedback();
+  const visibleNavLinks = useMemo(
+    () =>
+      canAccessSection
+        ? [...navLinks, { label: tr("Feedback"), href: "/feedback", icon: ChatCenteredText }]
+        : navLinks,
+    [canAccessSection],
+  );
+  const activeHref = visibleNavLinks.find((l) => location.pathname === l.href || location.pathname.startsWith(`${l.href}/`))?.href ?? null;
   const navPill = usePill<HTMLElement>(activeHref);
   const navigate = useNavigate();
   const plan = useAppStore((s) => s.plan);
@@ -104,7 +114,7 @@ export function AppNav() {
           <nav ref={navPill.ref} aria-label="Workspace navigation" className="relative hidden items-center gap-1 lg:flex lg:w-full lg:flex-col lg:items-stretch">
             {/* The active link's background, sliding to the page you open. */}
             <PillIndicator box={navPill.box} rounded="rounded-lg" className="bg-white/10" />
-            {navLinks.map((l) => {
+            {visibleNavLinks.map((l) => {
               const active = location.pathname === l.href || location.pathname.startsWith(`${l.href}/`);
               return (
                 <Link
@@ -243,7 +253,7 @@ export function AppNav() {
               <UsageMeter interactive={false} />
             </m.div>
             <nav aria-label="Workspace navigation" className="flex flex-col gap-1">
-              {navLinks.map((l) => {
+              {visibleNavLinks.map((l) => {
                 const active = location.pathname === l.href || location.pathname.startsWith(`${l.href}/`);
                 return (
                   <m.div key={l.href} variants={MOBILE_NAV_ITEM}>

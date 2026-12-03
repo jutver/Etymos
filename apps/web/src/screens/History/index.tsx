@@ -160,7 +160,7 @@ export default function HistoryPage() {
     e.stopPropagation();
     try {
       await moveToTrash(id);
-      pushToast({ kind: "info", title: tr("Moved to trash"), description: tr("Restore it anytime from My Trash.") });
+      pushToast({ kind: "info", title: tr("Moved to trash"), description: tr("Restore it anytime from Trash.") });
     } catch (err) {
       pushToast({
         kind: "error",

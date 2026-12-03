@@ -16,9 +16,7 @@ import {
   LinkSimple,
   MagnifyingGlass,
   PencilLine,
-  QrCode,
   Robot,
-  ShieldCheck,
   LockKey,
   TextAa,
   Translate,
@@ -179,9 +177,7 @@ export default function LandingPage() {
             </div>
             {/* Pills, so the line stays readable over the darker part of the waves. */}
             <ul className="mt-5 flex flex-wrap gap-2 text-xs text-ink-600">
-              <li className="mk-trust"><ShieldCheck size={15} aria-hidden="true" />{t("No card required")}</li>
-              <li className="mk-trust"><QrCode size={15} aria-hidden="true" />{t("Pay by VietQR, MoMo or ZaloPay")}</li>
-              <li className="mk-trust"><Clock size={15} aria-hidden="true" />{t("A full report in about 3 minutes")}</li>
+              <li className="mk-trust"><Clock size={15} aria-hidden="true" />{t("Get a detailed report quickly")}</li>
               <li className="mk-trust"><LockKey size={15} aria-hidden="true" />{t("Your writing is private")}</li>
             </ul>
           </div>

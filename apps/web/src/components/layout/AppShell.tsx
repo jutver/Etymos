@@ -6,6 +6,7 @@ import { PageLoader } from "../ui/PageLoader";
 import { useShowSplash, useSplashOnEnter } from "../BootSplash";
 import { AppTour } from "../tour/AppTour";
 import { ConnectivityProvider } from "../../lib/connectivity";
+import { FeedbackProvider } from "../../lib/feedback";
 import { ConnectivityIndicator } from "./ConnectivityIndicator";
 
 export function AppShell() {
@@ -28,7 +29,8 @@ export function AppShell() {
 
   return (
     <ConnectivityProvider>
-      <div className="workspace-shell lg:pl-60 min-h-dvh bg-surface-tint">
+      <FeedbackProvider>
+        <div className="workspace-shell lg:pl-60 min-h-dvh bg-surface-tint">
         <a className="skip-link" href="#main-content">
           Skip to main content
         </a>
@@ -45,7 +47,8 @@ export function AppShell() {
         <ToastViewport />
         {!isReportRoute && <ConnectivityIndicator />}
         <AppTour />
-      </div>
+        </div>
+      </FeedbackProvider>
     </ConnectivityProvider>
   );
 }

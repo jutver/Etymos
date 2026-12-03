@@ -11,6 +11,7 @@ import {
   Hourglass,
   Tag,
   Megaphone,
+  ChatCenteredText,
   SlidersHorizontal,
   Scroll,
   SignOut,
@@ -34,6 +35,7 @@ const NAV_ITEMS = [
   { to: "/waitlist", label: tr("Waitlist"), icon: Hourglass },
   { to: "/pricing", label: tr("Pricing"), icon: Tag },
   { to: "/announcements", label: tr("Announcements"), icon: Megaphone },
+  { to: "/feedback", label: tr("Feedback"), icon: ChatCenteredText },
   { to: "/logs", label: tr("Logs"), icon: Scroll },
   { to: "/config", label: tr("Config"), icon: SlidersHorizontal },
 ];

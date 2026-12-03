@@ -27,6 +27,7 @@ const SupportInboxPage = lazy(() => import("./screens/Support"));
 const SupportTicketDetailPage = lazy(() => import("./screens/Support/TicketDetail"));
 const FeatureFlagsPage = lazy(() => import("./screens/Config/FeatureFlags"));
 const AnnouncementsPage = lazy(() => import("./screens/Announcements"));
+const FeedbackPage = lazy(() => import("./screens/Feedback"));
 const SystemHealthPage = lazy(() => import("./screens/Config/SystemHealth"));
 const AccessPage = lazy(() => import("./screens/Waitlist/Access"));
 const PlansAndPacksPage = lazy(() => import("./screens/Pricing/PlansAndPacks"));
@@ -80,6 +81,7 @@ function App() {
               <Route path="discounts" element={<DiscountsPage />} />
             </Route>
             <Route path="/announcements" element={<AnnouncementsPage />} />
+            <Route path="/feedback" element={<FeedbackPage />} />
             <Route path="/logs" element={<LogsLayout />}>
               <Route index element={<Navigate to="/logs/server/live" replace />} />
               <Route path="server" element={<ServerLogsLayout />}>

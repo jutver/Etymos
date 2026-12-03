@@ -20,7 +20,7 @@ export const documents: Record<string, string> = {
   "Deleted project \"{{name}}\"": "Đã xóa dự án \"{{name}}\"",
   "Deleted selected items": "Đã xóa các mục đã chọn",
   "Document renamed": "Đã đổi tên tài liệu",
-  "Documents were moved to My Trash.": "Các tài liệu đã được chuyển vào Thùng rác của tôi.",
+  "Documents were moved to Trash.": "Các tài liệu đã được chuyển vào Thùng rác.",
   "Done": "Xong",
   "Icon": "Biểu tượng",
   "Its documents were moved to Default.": "Các tài liệu của dự án đã được chuyển về Mặc định.",
@@ -40,17 +40,17 @@ export const documents: Record<string, string> = {
   "Rename document": "Đổi tên tài liệu",
   "Rename project": "Đổi tên dự án",
   "Renamed to \"{{newName}}\"": "Đã đổi tên thành \"{{newName}}\"",
-  "Restore it anytime from My Trash.": "Bạn có thể khôi phục bất cứ lúc nào từ Thùng rác của tôi.",
+  "Restore it anytime from Trash.": "Bạn có thể khôi phục bất cứ lúc nào từ Thùng rác.",
   "Search projects and documents...": "Tìm dự án và tài liệu...",
   "Select {{label}}": "Chọn {{label}}",
   "Select {{name}}": "Chọn {{name}}",
   "Select {{title}}": "Chọn {{title}}",
-  "Selected documents move to My Trash. Selected projects are deleted and their documents move to Default.":
-    "Các tài liệu đã chọn sẽ được chuyển vào Thùng rác của tôi. Các dự án đã chọn sẽ bị xóa và tài liệu của chúng được chuyển về Mặc định.",
+  "Selected documents move to Trash. Selected projects are deleted and their documents move to Default.":
+    "Các tài liệu đã chọn sẽ được chuyển vào Thùng rác. Các dự án đã chọn sẽ bị xóa và tài liệu của chúng được chuyển về Mặc định.",
   "Some items couldn't be deleted": "Không thể xóa một số mục",
   "This field can't be empty.": "Trường này không được để trống.",
-  "This moves the document to My Trash. You can restore it anytime.":
-    "Tài liệu sẽ được chuyển vào Thùng rác của tôi. Bạn có thể khôi phục bất cứ lúc nào.",
+  "This moves the document to Trash. You can restore it anytime.":
+    "Tài liệu sẽ được chuyển vào Thùng rác. Bạn có thể khôi phục bất cứ lúc nào.",
   "This project has no documents.": "Dự án này chưa có tài liệu.",
   "Title": "Tiêu đề",
   "View mode": "Chế độ xem",

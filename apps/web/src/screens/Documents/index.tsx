@@ -247,7 +247,7 @@ export default function DocumentsPage() {
     setConfirm(null);
     try {
       await moveToTrash(doc.id);
-      pushToast({ kind: "info", title: tr("Moved to trash"), description: tr("Restore it anytime from My Trash.") });
+      pushToast({ kind: "info", title: tr("Moved to trash"), description: tr("Restore it anytime from Trash.") });
     } catch (err) {
       pushToast({
         kind: "error",
@@ -281,7 +281,7 @@ export default function DocumentsPage() {
       pushToast({
         kind: "info",
         title: tr("Deleted selected items"),
-        description: docIds.length > 0 ? tr("Documents were moved to My Trash.") : undefined,
+        description: docIds.length > 0 ? tr("Documents were moved to Trash.") : undefined,
       });
     } else {
       pushToast({
@@ -457,8 +457,8 @@ export default function DocumentsPage() {
               ? tn(confirm.project.docs.length, "{{count}} document will be moved to Default. It won't be deleted.", "{{count}} documents will be moved to Default. They won't be deleted.")
               : t("This project has no documents.")
             : confirm?.kind === "bulk-delete"
-              ? t("Selected documents move to My Trash. Selected projects are deleted and their documents move to Default.")
-              : t("This moves the document to My Trash. You can restore it anytime.")
+              ? t("Selected documents move to Trash. Selected projects are deleted and their documents move to Default.")
+              : t("This moves the document to Trash. You can restore it anytime.")
         }
         onClose={() => setConfirm(null)}
         onConfirm={() => {
