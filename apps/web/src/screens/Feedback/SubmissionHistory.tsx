@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowSquareOut,
   CaretDown,
@@ -36,6 +36,26 @@ export function SubmissionHistory({ refreshSignal }: { refreshSignal: number }) 
   const [loadingDetailId, setLoadingDetailId] = useState<string | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [openingPath, setOpeningPath] = useState<string | null>(null);
+  const [selectedFormFilter, setSelectedFormFilter] = useState<number | "all">("all");
+
+  const distinctForms = useMemo(() => {
+    if (!submissions) return [];
+    const seen = new Map<number, string>();
+    for (const sub of submissions) {
+      if (seen.has(sub.form_id)) continue;
+      const title =
+        pickBilingual(sub.form_snapshot?.title, sub.form_snapshot?.title_vi, lang) ||
+        t("Form #{{id}}", { id: sub.form_id });
+      seen.set(sub.form_id, title);
+    }
+    return Array.from(seen.entries()).map(([id, title]) => ({ id, title }));
+  }, [submissions, lang]);
+
+  const filteredSubmissions = useMemo(() => {
+    if (!submissions) return [];
+    if (selectedFormFilter === "all") return submissions;
+    return submissions.filter((s) => s.form_id === selectedFormFilter);
+  }, [submissions, selectedFormFilter]);
 
   async function handleOpenFile(storagePath: string) {
     setOpeningPath(storagePath);
@@ -127,12 +147,39 @@ export function SubmissionHistory({ refreshSignal }: { refreshSignal: number }) 
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-2 rounded-[var(--radius-card)] border border-line bg-white px-4 py-2.5 text-xs text-ink-500">
-        <LockSimple size={15} weight="bold" className="shrink-0 text-ink-400" />
-        <span>{t("Previous submissions are read-only and cannot be edited or deleted.")}</span>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card)] border border-line bg-white px-4 py-2.5 text-xs text-ink-500">
+        <div className="flex items-center gap-2">
+          <LockSimple size={15} weight="bold" className="shrink-0 text-ink-400" />
+          <span>{t("Previous submissions are read-only and cannot be edited or deleted.")}</span>
+        </div>
+
+        {distinctForms.length >= 2 && (
+          <div className="relative">
+            <select
+              aria-label={t("Filter by form")}
+              value={selectedFormFilter}
+              onChange={(e) => {
+                const v = e.target.value;
+                setSelectedFormFilter(v === "all" ? "all" : Number(v));
+              }}
+              className="h-8 cursor-pointer appearance-none rounded-[var(--radius-control)] border border-line bg-white pl-3 pr-8 text-xs font-medium text-navy-900 focus:border-brand-500 focus:outline-none"
+            >
+              <option value="all">{t("All forms")}</option>
+              {distinctForms.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.title}
+                </option>
+              ))}
+            </select>
+            <CaretDown
+              size={13}
+              className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-400"
+            />
+          </div>
+        )}
       </div>
 
-      {submissions.map((sub) => {
+      {filteredSubmissions.map((sub) => {
         const isOpen = expandedId === sub.id;
         const answers = answersById[sub.id];
         const snapshotTitle = pickBilingual(
@@ -169,6 +216,11 @@ export function SubmissionHistory({ refreshSignal }: { refreshSignal: number }) 
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
+                {snapshotTitle && (
+                  <span className="hidden max-w-[180px] truncate rounded-full bg-surface-muted px-2.5 py-0.5 text-xs font-medium text-navy-900 sm:inline-flex">
+                    {snapshotTitle}
+                  </span>
+                )}
                 <span className="inline-flex items-center gap-1 rounded-full bg-surface-muted px-2.5 py-0.5 text-xs font-medium text-ink-500">
                   <LockSimple size={12} weight="bold" />
                   {t("Read-only")}

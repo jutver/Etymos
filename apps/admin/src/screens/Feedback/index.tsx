@@ -1,189 +1,210 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { Eye, FloppyDisk } from "@phosphor-icons/react";
+import { Link, useNavigate } from "react-router-dom";
 import {
-  cn,
+  Archive,
+  ArrowCounterClockwise,
+  ArrowDown,
+  ArrowUp,
+  Copy,
+  DownloadSimple,
+  FileXls,
+  PencilSimple,
+  Plus,
+  Trash,
+} from "@phosphor-icons/react";
+import {
   computeFeedbackWindowStatus,
-  validateAdminFeedbackForm,
-  type AdminFeedbackFormPayload,
-  type AdminFeedbackQuestion,
-  type FeedbackFormValidationError,
+  pickBilingual,
+  type AdminFeedbackFormListItem,
+  type FeedbackLanguage,
 } from "@etymos/shared";
-import { Switch } from "../../components/Switch";
 import { ListItemsSkeleton } from "../../components/Skeleton";
 import { StatusBadge } from "../../components/StatusBadge";
+import { Switch } from "../../components/Switch";
 import {
+  archiveAdminFeedbackForm,
+  createAdminFeedbackForm,
+  deleteAdminFeedbackForm,
+  duplicateAdminFeedbackForm,
   friendlyFeedbackAdminError,
-  loadAdminFeedbackForm,
-  saveAdminFeedbackForm,
+  listAdminFeedbackForms,
+  reorderAdminFeedbackForms,
   setAdminFeedbackVisibility,
 } from "../../lib/feedbackQueries";
-import { t, tr } from "../../lib/i18n";
+import { downloadFeedbackXlsxTemplate } from "../../lib/feedbackXlsxIO";
+import { currentLocale, getLanguage, t, tr } from "../../lib/i18n";
 import { pushToast } from "../../lib/toast";
-import { PreviewModal } from "./PreviewModal";
-import { QuestionsBuilder } from "./QuestionsBuilder";
-import { ResponsesView } from "./ResponsesView";
+import { XlsxImportModal, type XlsxImportConfirmPayload } from "./XlsxImportModal";
 
-type Tab = "questions" | "responses";
-
-interface DraftState {
-  title: string;
-  title_vi: string;
-  description: string;
-  description_vi: string;
-  is_visible: boolean;
-  opens_at: string | null;
-  closes_at: string | null;
-  allow_multiple_submissions: boolean;
-  questions: AdminFeedbackQuestion[];
+function formatUpdated(iso: string): string {
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return iso;
+  return new Date(ms).toLocaleString(currentLocale(), {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
 }
 
-function toDraft(payload: AdminFeedbackFormPayload): DraftState {
-  return {
-    title: payload.form.title,
-    title_vi: payload.form.title_vi,
-    description: payload.form.description,
-    description_vi: payload.form.description_vi,
-    is_visible: payload.form.is_visible,
-    opens_at: payload.form.opens_at ?? null,
-    closes_at: payload.form.closes_at ?? null,
-    allow_multiple_submissions: payload.form.allow_multiple_submissions ?? true,
-    questions: payload.questions,
-  };
-}
-
-export default function FeedbackAdminPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const tab: Tab = searchParams.get("tab") === "responses" ? "responses" : "questions";
-
-  const [savedSnapshot, setSavedSnapshot] = useState<string>("");
-  const [draft, setDraft] = useState<DraftState | null>(null);
-  const [totalSubmissions, setTotalSubmissions] = useState(0);
-  const [questionResponseCounts, setQuestionResponseCounts] = useState<Record<string, number>>({});
+export default function FeedbackListPage() {
+  const lang = getLanguage() as FeedbackLanguage;
+  const navigate = useNavigate();
+  const [forms, setForms] = useState<AdminFeedbackFormListItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [toggling, setToggling] = useState(false);
-  const [previewOpen, setPreviewOpen] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AdminFeedbackFormListItem | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [validationErrors, setValidationErrors] = useState<FeedbackFormValidationError[]>([]);
+  const [xlsxModalOpen, setXlsxModalOpen] = useState(false);
+  const [creatingFromXlsx, setCreatingFromXlsx] = useState(false);
+  const [downloadingTemplate, setDownloadingTemplate] = useState(false);
 
-  const applyLoaded = useCallback((payload: AdminFeedbackFormPayload) => {
-    const nextDraft = toDraft(payload);
-    setDraft(nextDraft);
-    setSavedSnapshot(JSON.stringify(nextDraft));
-    setTotalSubmissions(payload.total_submissions ?? 0);
-    setQuestionResponseCounts(payload.question_response_counts ?? {});
-    setValidationErrors([]);
+  const loadForms = useCallback(async () => {
+    setError(null);
+    try {
+      const items = await listAdminFeedbackForms(true);
+      setForms(items);
+    } catch (err) {
+      setError(friendlyFeedbackAdminError(err));
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    loadAdminFeedbackForm()
-      .then((payload) => {
-        if (!cancelled) applyLoaded(payload);
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) setError(friendlyFeedbackAdminError(err));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [applyLoaded]);
+    void loadForms();
+  }, [loadForms]);
 
-  const isDirty = useMemo(() => {
-    if (!draft) return false;
-    return JSON.stringify(draft) !== savedSnapshot;
-  }, [draft, savedSnapshot]);
-
-  const windowStatus = useMemo(
-    () => (draft ? computeFeedbackWindowStatus(draft.opens_at, draft.closes_at) : "open"),
-    [draft],
+  const activeForms = useMemo(() => forms.filter((f) => !f.is_archived), [forms]);
+  const archivedCount = useMemo(() => forms.filter((f) => f.is_archived).length, [forms]);
+  const displayedForms = useMemo(
+    () => (showArchived ? forms : activeForms),
+    [forms, activeForms, showArchived],
   );
 
-  function setTab(next: Tab) {
-    setSearchParams(
-      (prev) => {
-        const p = new URLSearchParams(prev);
-        if (next === "questions") p.delete("tab");
-        else p.set("tab", next);
-        return p;
-      },
-      { replace: true },
-    );
-  }
-
-  async function handleSave(overrideVisible?: boolean): Promise<boolean> {
-    if (!draft) return false;
-    const candidate: DraftState = {
-      ...draft,
-      is_visible: overrideVisible ?? draft.is_visible,
-    };
-    const errs = validateAdminFeedbackForm(candidate, candidate.questions);
-    setValidationErrors(errs);
-    if (errs.length > 0) {
-      pushToast({ kind: "error", title: t("Please fix the highlighted form errors.") });
-      return false;
-    }
-
-    setSaving(true);
-    setError(null);
+  async function handleToggleVisibility(item: AdminFeedbackFormListItem, nextVisible: boolean) {
+    setBusyId(item.id);
     try {
-      const updated = await saveAdminFeedbackForm(candidate);
-      applyLoaded(updated);
-      pushToast({ kind: "success", title: t("Feedback form saved") });
-      return true;
-    } catch (err) {
-      const msg = friendlyFeedbackAdminError(err);
-      setError(msg);
-      pushToast({ kind: "error", title: msg });
-      return false;
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function handleToggleVisibility(nextVisible: boolean) {
-    if (!draft) return;
-
-    // Dirty-draft contract (rpc-contracts.md §1.4): save atomically if dirty,
-    // otherwise flip visibility directly via admin_set_feedback_visibility.
-    if (isDirty) {
-      await handleSave(nextVisible);
-      return;
-    }
-
-    const errs = validateAdminFeedbackForm({ ...draft, is_visible: nextVisible }, draft.questions);
-    setValidationErrors(errs);
-    if (errs.length > 0) {
-      pushToast({
-        kind: "error",
-        title: t("Add at least one valid question and a form title before showing Feedback on the user site."),
-      });
-      return;
-    }
-
-    setToggling(true);
-    setError(null);
-    try {
-      const updatedForm = await setAdminFeedbackVisibility(nextVisible);
-      const nextDraft = { ...draft, is_visible: updatedForm.is_visible };
-      setDraft(nextDraft);
-      setSavedSnapshot(JSON.stringify(nextDraft));
+      const updated = await setAdminFeedbackVisibility(item.id, nextVisible);
+      setForms((prev) =>
+        prev.map((f) => (f.id === item.id ? { ...f, is_visible: updated.is_visible } : f)),
+      );
       pushToast({
         kind: "success",
-        title: updatedForm.is_visible
+        title: updated.is_visible
           ? t("Feedback section is now visible to users")
           : t("Feedback section is now hidden from users"),
       });
     } catch (err) {
-      const msg = friendlyFeedbackAdminError(err);
-      setError(msg);
-      pushToast({ kind: "error", title: msg });
+      pushToast({ kind: "error", title: friendlyFeedbackAdminError(err) });
     } finally {
-      setToggling(false);
+      setBusyId(null);
+    }
+  }
+
+  async function handleDuplicate(item: AdminFeedbackFormListItem) {
+    setBusyId(item.id);
+    try {
+      await duplicateAdminFeedbackForm(item.id);
+      await loadForms();
+      pushToast({ kind: "success", title: t("Feedback form duplicated as hidden draft") });
+    } catch (err) {
+      pushToast({ kind: "error", title: friendlyFeedbackAdminError(err) });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleArchive(item: AdminFeedbackFormListItem, archived: boolean) {
+    setBusyId(item.id);
+    try {
+      await archiveAdminFeedbackForm(item.id, archived);
+      await loadForms();
+      pushToast({
+        kind: "success",
+        title: archived ? t("Feedback form archived") : t("Feedback form restored as hidden draft"),
+      });
+    } catch (err) {
+      pushToast({ kind: "error", title: friendlyFeedbackAdminError(err) });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleConfirmDelete() {
+    if (!deleteTarget) return;
+    setBusyId(deleteTarget.id);
+    try {
+      await deleteAdminFeedbackForm(deleteTarget.id);
+      setDeleteTarget(null);
+      await loadForms();
+      pushToast({ kind: "success", title: t("Feedback form deleted") });
+    } catch (err) {
+      pushToast({ kind: "error", title: friendlyFeedbackAdminError(err) });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleMoveActive(index: number, delta: -1 | 1) {
+    const targetIdx = index + delta;
+    if (targetIdx < 0 || targetIdx >= activeForms.length) return;
+    const reordered = [...activeForms];
+    const [moved] = reordered.splice(index, 1);
+    if (!moved) return;
+    reordered.splice(targetIdx, 0, moved);
+    const ids = reordered.map((f) => f.id);
+    setBusyId(moved.id);
+    try {
+      const next = await reorderAdminFeedbackForms(ids);
+      setForms(next);
+    } catch (err) {
+      pushToast({ kind: "error", title: friendlyFeedbackAdminError(err) });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleDownloadTemplate() {
+    setDownloadingTemplate(true);
+    try {
+      await downloadFeedbackXlsxTemplate();
+    } catch {
+      pushToast({ kind: "error", title: t("Could not generate the .xlsx template.") });
+    } finally {
+      setDownloadingTemplate(false);
+    }
+  }
+
+  async function handleCreateFromXlsx({ parsed }: XlsxImportConfirmPayload) {
+    setCreatingFromXlsx(true);
+    try {
+      const s = parsed.formSettings;
+      const created = await createAdminFeedbackForm({
+        title: s.title ?? "",
+        title_vi: s.title_vi ?? "",
+        description: s.description ?? "",
+        description_vi: s.description_vi ?? "",
+        is_visible: false,
+        opens_at: s.opens_at ?? null,
+        closes_at: s.closes_at ?? null,
+        allow_multiple_submissions: s.allow_multiple_submissions ?? true,
+        audience_mode: s.audience_mode ?? "all",
+        audience_plans: s.audience_plans ?? [],
+        audience_segments: s.audience_segments ?? [],
+        audience_emails: s.audience_emails ?? [],
+        questions: parsed.questions,
+        source: "xlsx_import",
+      });
+      setXlsxModalOpen(false);
+      pushToast({
+        kind: "success",
+        title: t("Feedback form created from spreadsheet"),
+      });
+      navigate(`/feedback/${created.form.id}`);
+    } catch (err) {
+      pushToast({ kind: "error", title: friendlyFeedbackAdminError(err) });
+    } finally {
+      setCreatingFromXlsx(false);
     }
   }
 
@@ -191,97 +212,49 @@ export default function FeedbackAdminPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-h1 font-semibold tracking-tight text-fg">{t("Feedback")}</h1>
-            {draft && (
-              <StatusBadge
-                label={draft.is_visible ? tr("Visible on user site") : tr("Hidden from user site")}
-                tone={draft.is_visible ? "success" : "neutral"}
-                capitalize={false}
-              />
-            )}
-            {draft && windowStatus === "not_open_yet" && (
-              <StatusBadge label={tr("Scheduled")} tone="info" capitalize={false} />
-            )}
-            {draft && windowStatus === "closed" && (
-              <StatusBadge label={tr("Closed")} tone="warning" capitalize={false} />
-            )}
-            {draft && !draft.allow_multiple_submissions && (
-              <StatusBadge label={tr("1 response / user")} tone="neutral" capitalize={false} />
-            )}
-            {isDirty && (
-              <StatusBadge label={tr("Unsaved changes")} tone="warning" capitalize={false} />
-            )}
-          </div>
+          <h1 className="text-h1 font-semibold tracking-tight text-fg">{t("Feedback")}</h1>
           <p className="mt-1 text-caption text-fg-muted">
-            {t("Build a Google-Forms-style questionnaire, target specific customer segments per question, and review responses.")}
+            {t("Manage multiple concurrent feedback forms, target audiences, and spreadsheet templates.")}
           </p>
         </div>
 
-        {draft && (
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2 rounded-control border border-border bg-surface px-3 py-1.5 shadow-card">
-              <span className="text-caption font-medium text-fg-muted">
-                {t("Show on user site")}
-              </span>
-              <Switch
-                checked={draft.is_visible}
-                disabled={saving || toggling}
-                onChange={handleToggleVisibility}
+        <div className="flex flex-wrap items-center gap-2.5">
+          {archivedCount > 0 && (
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-control border border-border bg-surface px-3 py-2 text-caption font-medium text-fg-muted">
+              <input
+                type="checkbox"
+                checked={showArchived}
+                onChange={(e) => setShowArchived(e.target.checked)}
+                className="accent-accent"
               />
-            </div>
-
-            {tab === "questions" && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setPreviewOpen(true)}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-control border border-border bg-surface px-3.5 py-2 text-caption font-semibold text-fg transition hover:bg-surface-raised"
-                >
-                  <Eye size={16} weight="bold" />
-                  {t("Preview")}
-                </button>
-                <button
-                  type="button"
-                  disabled={saving || toggling}
-                  onClick={() => handleSave()}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-control bg-accent px-4 py-2 text-caption font-semibold text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  <FloppyDisk size={16} weight="bold" />
-                  {saving ? t("Saving…") : t("Save form")}
-                </button>
-              </>
-            )}
-          </div>
-        )}
-      </div>
-
-      <div className="flex items-center gap-1 border-b border-border">
-        {(
-          [
-            ["questions", tr("Questions")],
-            ["responses", tr("Responses")],
-          ] as const
-        ).map(([key, label]) => (
+              {t("Show archived ({{count}})", { count: archivedCount })}
+            </label>
+          )}
           <button
-            key={key}
             type="button"
-            onClick={() => setTab(key)}
-            className={cn(
-              "cursor-pointer border-b-2 px-4 py-2.5 text-body font-medium transition-colors",
-              tab === key
-                ? "border-accent text-accent"
-                : "border-transparent text-fg-muted hover:text-fg",
-            )}
+            disabled={downloadingTemplate}
+            onClick={handleDownloadTemplate}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-control border border-border bg-surface px-3.5 py-2 text-caption font-semibold text-fg transition hover:bg-surface-raised disabled:opacity-60"
           >
-            {t(label)}
-            {key === "responses" && totalSubmissions > 0 && (
-              <span className="ml-2 rounded-full bg-surface-raised px-2 py-0.5 font-mono text-micro text-fg">
-                {totalSubmissions}
-              </span>
-            )}
+            <DownloadSimple size={16} weight="bold" />
+            {t("Download .xlsx template")}
           </button>
-        ))}
+          <button
+            type="button"
+            onClick={() => setXlsxModalOpen(true)}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-control border border-border bg-surface px-3.5 py-2 text-caption font-semibold text-fg transition hover:bg-surface-raised"
+          >
+            <FileXls size={16} weight="bold" />
+            {t("Create form from .xlsx")}
+          </button>
+          <Link
+            to="/feedback/new"
+            className="inline-flex items-center gap-1.5 rounded-control bg-accent px-4 py-2 text-caption font-semibold text-white transition hover:bg-accent-hover"
+          >
+            <Plus size={16} weight="bold" />
+            {t("New form")}
+          </Link>
+        </div>
       </div>
 
       {error && (
@@ -290,43 +263,229 @@ export default function FeedbackAdminPage() {
         </div>
       )}
 
-      {loading || !draft ? (
-        <ListItemsSkeleton count={4} />
-      ) : tab === "questions" ? (
-        <QuestionsBuilder
-          title={draft.title}
-          titleVi={draft.title_vi}
-          description={draft.description}
-          descriptionVi={draft.description_vi}
-          opensAt={draft.opens_at}
-          closesAt={draft.closes_at}
-          allowMultipleSubmissions={draft.allow_multiple_submissions}
-          questions={draft.questions}
-          questionResponseCounts={questionResponseCounts}
-          errors={validationErrors}
-          onFormChange={(patch) => setDraft((prev) => (prev ? { ...prev, ...patch } : prev))}
-          onQuestionsChange={(questions) =>
-            setDraft((prev) => (prev ? { ...prev, questions } : prev))
-          }
-        />
+      {loading ? (
+        <ListItemsSkeleton count={3} />
+      ) : displayedForms.length === 0 ? (
+        <div className="rounded-card border border-dashed border-border bg-surface p-10 text-center">
+          <p className="text-body font-semibold text-fg">{t("No feedback forms yet")}</p>
+          <p className="mt-1 text-caption text-fg-muted">
+            {t("Create your first feedback form to start collecting user responses.")}
+          </p>
+          <Link
+            to="/feedback/new"
+            className="mt-4 inline-flex items-center gap-1.5 rounded-control bg-accent px-4 py-2 text-caption font-semibold text-white transition hover:bg-accent-hover"
+          >
+            <Plus size={15} weight="bold" />
+            {t("New form")}
+          </Link>
+        </div>
       ) : (
-        <ResponsesView />
+        <div className="space-y-3">
+          {displayedForms.map((item) => {
+            const title = pickBilingual(item.title, item.title_vi, lang) || t("Untitled form");
+            const desc = pickBilingual(item.description, item.description_vi, lang);
+            const winStatus = computeFeedbackWindowStatus(item.opens_at, item.closes_at);
+            const activeIdx = item.is_archived
+              ? -1
+              : activeForms.findIndex((f) => f.id === item.id);
+            const busy = busyId === item.id;
+
+            return (
+              <article
+                key={item.id}
+                className="flex flex-wrap items-center justify-between gap-4 rounded-card border border-border bg-surface p-4 shadow-card"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link
+                      to={`/feedback/${item.id}`}
+                      className="text-body font-semibold text-fg hover:text-accent"
+                    >
+                      {title}
+                    </Link>
+                    {item.is_archived ? (
+                      <StatusBadge label={tr("Archived")} tone="neutral" capitalize={false} />
+                    ) : (
+                      <StatusBadge
+                        label={
+                          item.is_visible
+                            ? tr("Visible on user site")
+                            : tr("Hidden from user site")
+                        }
+                        tone={item.is_visible ? "success" : "neutral"}
+                        capitalize={false}
+                      />
+                    )}
+                    {winStatus === "not_open_yet" && (
+                      <StatusBadge label={tr("Scheduled")} tone="info" capitalize={false} />
+                    )}
+                    {winStatus === "closed" && (
+                      <StatusBadge label={tr("Closed")} tone="warning" capitalize={false} />
+                    )}
+                    {!item.allow_multiple_submissions && (
+                      <StatusBadge label={tr("1 response / user")} tone="neutral" capitalize={false} />
+                    )}
+                    {item.audience_mode === "targeted" && (
+                      <StatusBadge label={tr("Targeted audience")} tone="info" capitalize={false} />
+                    )}
+                  </div>
+                  {desc && <p className="mt-1 line-clamp-1 text-caption text-fg-muted">{desc}</p>}
+                  <p className="mt-1.5 text-micro text-fg-subtle">
+                    {t("{{questions}} question(s) · {{responses}} response(s) · Updated {{when}}", {
+                      questions: item.question_count,
+                      responses: item.total_submissions,
+                      when: formatUpdated(item.updated_at),
+                    })}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {!item.is_archived && (
+                    <div className="flex items-center gap-2 rounded-control border border-border bg-surface-muted/60 px-2.5 py-1">
+                      <span className="text-micro font-medium text-fg-muted">
+                        {t("Show")}
+                      </span>
+                      <Switch
+                        checked={item.is_visible}
+                        disabled={busy}
+                        onChange={(next) => handleToggleVisibility(item, next)}
+                      />
+                    </div>
+                  )}
+
+                  {!item.is_archived && activeIdx >= 0 && (
+                    <div className="flex items-center rounded-control border border-border bg-surface">
+                      <button
+                        type="button"
+                        disabled={busy || activeIdx === 0}
+                        onClick={() => handleMoveActive(activeIdx, -1)}
+                        aria-label={t("Move form up")}
+                        className="cursor-pointer p-1.5 text-fg-muted hover:text-fg disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <ArrowUp size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy || activeIdx === activeForms.length - 1}
+                        onClick={() => handleMoveActive(activeIdx, 1)}
+                        aria-label={t("Move form down")}
+                        className="cursor-pointer border-l border-border p-1.5 text-fg-muted hover:text-fg disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <ArrowDown size={15} />
+                      </button>
+                    </div>
+                  )}
+
+                  <Link
+                    to={`/feedback/${item.id}`}
+                    className="inline-flex items-center gap-1 rounded-control border border-border bg-surface px-2.5 py-1.5 text-caption font-medium text-fg transition hover:bg-surface-raised"
+                  >
+                    <PencilSimple size={14} weight="bold" />
+                    {t("Edit")}
+                  </Link>
+
+                  <Link
+                    to={`/feedback/${item.id}?tab=responses`}
+                    className="inline-flex items-center gap-1 rounded-control border border-border bg-surface px-2.5 py-1.5 text-caption font-medium text-fg transition hover:bg-surface-raised"
+                  >
+                    {t("Responses")}
+                    {item.total_submissions > 0 && (
+                      <span className="rounded-full bg-surface-raised px-1.5 py-0.5 font-mono text-micro">
+                        {item.total_submissions}
+                      </span>
+                    )}
+                  </Link>
+
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => handleDuplicate(item)}
+                    aria-label={t("Duplicate form")}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-control border border-border bg-surface px-2.5 py-1.5 text-caption font-medium text-fg-muted transition hover:bg-surface-raised hover:text-fg disabled:opacity-50"
+                  >
+                    <Copy size={14} weight="bold" />
+                    {t("Duplicate")}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => handleArchive(item, !item.is_archived)}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-control border border-border bg-surface px-2.5 py-1.5 text-caption font-medium text-fg-muted transition hover:bg-surface-raised hover:text-fg disabled:opacity-50"
+                  >
+                    {item.is_archived ? (
+                      <>
+                        <ArrowCounterClockwise size={14} weight="bold" />
+                        {t("Restore")}
+                      </>
+                    ) : (
+                      <>
+                        <Archive size={14} weight="bold" />
+                        {t("Archive")}
+                      </>
+                    )}
+                  </button>
+
+                  {item.total_submissions === 0 && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setDeleteTarget(item)}
+                      aria-label={t("Delete form")}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-control border border-destructive/40 bg-surface px-2.5 py-1.5 text-caption font-medium text-destructive transition hover:bg-destructive-bg disabled:opacity-50"
+                    >
+                      <Trash size={14} weight="bold" />
+                    </button>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
       )}
 
-      {draft && (
-        <PreviewModal
-          open={previewOpen}
-          onClose={() => setPreviewOpen(false)}
-          title={draft.title}
-          titleVi={draft.title_vi}
-          description={draft.description}
-          descriptionVi={draft.description_vi}
-          opensAt={draft.opens_at}
-          closesAt={draft.closes_at}
-          allowMultipleSubmissions={draft.allow_multiple_submissions}
-          questions={draft.questions}
-        />
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="w-full max-w-md rounded-card border border-border bg-surface p-5 shadow-pop"
+          >
+            <h2 className="text-h2 font-semibold text-fg">{t("Delete feedback form?")}</h2>
+            <p className="mt-2 text-caption text-fg-muted">
+              {t("This permanently deletes \"{{title}}\" and its draft questions. This cannot be undone.", {
+                title:
+                  pickBilingual(deleteTarget.title, deleteTarget.title_vi, lang) ||
+                  t("Untitled form"),
+              })}
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                className="cursor-pointer rounded-control border border-border px-3.5 py-1.5 text-caption font-medium text-fg hover:bg-surface-raised"
+              >
+                {t("Cancel")}
+              </button>
+              <button
+                type="button"
+                disabled={busyId === deleteTarget.id}
+                onClick={handleConfirmDelete}
+                className="cursor-pointer rounded-control bg-destructive px-3.5 py-1.5 text-caption font-semibold text-white hover:opacity-90 disabled:opacity-60"
+              >
+                {t("Delete")}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
+      <XlsxImportModal
+        open={xlsxModalOpen}
+        mode="create"
+        busy={creatingFromXlsx}
+        onClose={() => setXlsxModalOpen(false)}
+        onConfirm={handleCreateFromXlsx}
+      />
     </div>
   );
 }

@@ -6,6 +6,7 @@ import {
   defaultConfigForQuestionType,
   formatAnswerForDisplay,
   formatFileSize,
+  matchesFormAndQuestionsAudience,
   matchesQuestionAudience,
   pickBilingual,
   sanitizeFeedbackFilename,
@@ -14,6 +15,7 @@ import {
   validateUserFeedbackAnswers,
   type AdminFeedbackExportRow,
   type AdminFeedbackQuestion,
+  type FeedbackAudienceRule,
   type FeedbackQuestionPublic,
 } from "@etymos/shared";
 import { friendlyFeedbackWebError } from "./feedbackQueries";
@@ -380,6 +382,7 @@ describe("formatAnswerForDisplay & buildFeedbackCsv", () => {
   it("formats answers in EN/VI and builds formula-safe UTF-8 BOM CSV", () => {
     const row: AdminFeedbackExportRow = {
       id: "sub-1",
+      form_id: 1,
       user_id: "user-1",
       submitter_email: "alice@example.com",
       submitter_name: "=Alice",
@@ -484,5 +487,82 @@ describe("formatAnswerForDisplay & buildFeedbackCsv", () => {
     expect(
       friendlyFeedbackWebError(new Error("feedback_validation_failed:file_type_not_allowed")),
     ).toContain("not supported");
+    expect(
+      friendlyFeedbackWebError({
+        code: "P0001",
+        message: "feedback_already_submitted",
+        details: null,
+        hint: null,
+      }),
+    ).toContain("one submission");
+  });
+
+  it("evaluates form-level and per-question audience gating together", () => {
+    const payingUser = {
+      email: "student@example.com",
+      effective_plan: "student" as const,
+      purchased_pack: true,
+      spent_pack: false,
+      paying_customer: true,
+    };
+
+    const formRuleTargetedStudents: FeedbackAudienceRule = {
+      audience_mode: "targeted",
+      audience_plans: ["student"],
+      audience_segments: [],
+      audience_emails: [],
+    };
+    const formRuleTargetedPro: FeedbackAudienceRule = {
+      audience_mode: "targeted",
+      audience_plans: ["professional"],
+      audience_segments: [],
+      audience_emails: [],
+    };
+    const qAll: FeedbackQuestionPublic & FeedbackAudienceRule = {
+      id: "q-1",
+      question_type: "short_answer",
+      prompt: "General feedback",
+      prompt_vi: "",
+      description: "",
+      description_vi: "",
+      required: true,
+      sort_order: 0,
+      config: {},
+      audience_mode: "all",
+      audience_plans: [],
+      audience_segments: [],
+      audience_emails: [],
+    };
+    const qNonPayingOnly: FeedbackQuestionPublic & FeedbackAudienceRule = {
+      id: "q-2",
+      question_type: "short_answer",
+      prompt: "Why haven't you upgraded?",
+      prompt_vi: "",
+      description: "",
+      description_vi: "",
+      required: false,
+      sort_order: 1,
+      config: {},
+      audience_mode: "targeted",
+      audience_plans: [],
+      audience_segments: ["non_paying"],
+      audience_emails: [],
+    };
+
+    const matched = matchesFormAndQuestionsAudience(
+      formRuleTargetedStudents,
+      [qAll, qNonPayingOnly],
+      payingUser,
+    );
+    expect(matched.formMatches).toBe(true);
+    expect(matched.questions.map((q) => q.id)).toEqual(["q-1"]);
+
+    expect(
+      matchesFormAndQuestionsAudience(formRuleTargetedPro, [qAll, qNonPayingOnly], payingUser),
+    ).toEqual({ formMatches: false, questions: [] });
+
+    expect(
+      matchesFormAndQuestionsAudience(formRuleTargetedStudents, [qNonPayingOnly], payingUser),
+    ).toEqual({ formMatches: true, questions: [] });
   });
 });

@@ -130,6 +130,7 @@ const BACKEND_ACTIONS: Record<string, string> = {
   "support.note_added": tr("Added an internal note to a support ticket"),
   "support.ticket_updated": tr("Updated a support ticket"),
   "user.force_deleted": tr("Force-deleted an account"),
+  "feedback_form_config.xlsx_import": tr("Imported feedback questions from Excel"),
   "user_data.viewed": tr("Opened a user's document"),
   "server.log_level": tr("Changed the server log level"),
   "server.dump_threads": tr("Wrote thread stacks to the server log"),

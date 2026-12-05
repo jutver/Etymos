@@ -105,6 +105,9 @@ const FIELD_LABELS: Record<string, string> = {
   audience_emails: tr("Targeted emails"),
   is_archived: tr("Archived"),
   config: tr("Question settings"),
+  form_id: tr("Feedback form"),
+  question_count: tr("Questions"),
+  import_mode: tr("Import mode"),
 };
 
 const KIND_VALUE_LABELS: Record<string, string> = {
