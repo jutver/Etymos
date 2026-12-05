@@ -4,9 +4,10 @@ import {
   FEEDBACK_PLAN_TARGETS,
   allowedAcceptAttrForQuestion,
   cn,
-  matchesQuestionAudience,
+  matchesFormAndQuestionsAudience,
   pickBilingual,
   type AdminFeedbackQuestion,
+  type FeedbackAudienceRule,
   type FeedbackLanguage,
   type FeedbackPlanTarget,
 } from "@etymos/shared";
@@ -23,6 +24,7 @@ interface PreviewModalProps {
   opensAt?: string | null;
   closesAt?: string | null;
   allowMultipleSubmissions?: boolean;
+  formAudience?: FeedbackAudienceRule;
   questions: AdminFeedbackQuestion[];
 }
 
@@ -45,6 +47,12 @@ export function PreviewModal({
   opensAt = null,
   closesAt = null,
   allowMultipleSubmissions = true,
+  formAudience = {
+    audience_mode: "all",
+    audience_plans: [],
+    audience_segments: [],
+    audience_emails: [],
+  },
   questions,
 }: PreviewModalProps) {
   const [lang, setLang] = useState<FeedbackLanguage>("vi");
@@ -54,7 +62,7 @@ export function PreviewModal({
   const [payingCustomer, setPayingCustomer] = useState(false);
   const [email, setEmail] = useState("");
 
-  const matchingQuestions = useMemo(() => {
+  const { formMatches, matchingQuestions } = useMemo(() => {
     const profile = {
       effective_plan: effectivePlan,
       purchased_pack: purchasedPack,
@@ -62,8 +70,9 @@ export function PreviewModal({
       paying_customer: payingCustomer || effectivePlan !== "free" || purchasedPack,
       email,
     };
-    return questions.filter((q) => matchesQuestionAudience(q, profile));
-  }, [questions, effectivePlan, purchasedPack, spentPack, payingCustomer, email]);
+    const res = matchesFormAndQuestionsAudience(formAudience, questions, profile);
+    return { formMatches: res.formMatches, matchingQuestions: res.questions };
+  }, [formAudience, questions, effectivePlan, purchasedPack, spentPack, payingCustomer, email]);
 
   if (!open) return null;
 
@@ -216,7 +225,11 @@ export function PreviewModal({
             )}
           </div>
 
-          {matchingQuestions.length === 0 ? (
+          {!formMatches ? (
+            <div className="rounded-card border border-dashed border-warning/50 bg-warning-bg/30 p-8 text-center text-body text-fg">
+              {t("This simulated customer does not match the form-level target audience, so this form is hidden for them.")}
+            </div>
+          ) : matchingQuestions.length === 0 ? (
             <div className="rounded-card border border-dashed border-border bg-surface p-8 text-center text-body text-fg-muted">
               {t("No questions match this simulated customer profile.")}
             </div>

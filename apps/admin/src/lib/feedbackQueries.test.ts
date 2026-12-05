@@ -30,6 +30,8 @@ import {
   friendlyFeedbackAdminError,
   getFeedbackFileSignedUrl,
   saveAdminFeedbackForm,
+  listAdminFeedbackForms,
+  getAdminFeedbackSummary,
 } from "./feedbackQueries";
 
 function makeExportRow(id: string) {
@@ -44,7 +46,8 @@ function makeExportRow(id: string) {
       spent_pack: false,
       paying_customer: false,
     },
-    form_snapshot: { title: "Survey", title_vi: "", description: "", description_vi: "" },
+    form_snapshot: { id: 2, title: "Survey", title_vi: "", description: "", description_vi: "" },
+    form_id: 2,
     answer_count: 1,
     question_count: 1,
     created_at: "2026-12-03T00:00:00Z",
@@ -95,21 +98,49 @@ describe("admin feedbackQueries & audit labels", () => {
     expect(
       friendlyFeedbackAdminError(new Error("feedback_invalid_question:2:file_categories_invalid")),
     ).toContain("Question 3");
+    expect(friendlyFeedbackAdminError(new Error("feedback_form_has_submissions"))).toContain(
+      "Archive",
+    );
+    expect(friendlyFeedbackAdminError(new Error("feedback_invalid_form:audience_empty_target"))).toContain(
+      "Form target audience",
+    );
+    expect(
+      friendlyFeedbackAdminError({
+        code: "P0001",
+        message: "feedback_invalid_form:window_invalid",
+        details: null,
+        hint: null,
+      }),
+    ).toContain("Close time must be after open time");
+    expect(
+      friendlyFeedbackAdminError({
+        code: "23514",
+        message: 'new row for relation "feedback_form_config" violates check constraint "feedback_form_config_id_check"',
+        details: null,
+        hint: null,
+      }),
+    ).toContain("feedback_form_config_id_check");
   });
 
-  it("saves schedule window and single-submission limit via admin_save_feedback_form", async () => {
+  it("saves schedule window, form audience, and single-submission limit via admin_save_feedback_form", async () => {
     rpcMock.mockResolvedValueOnce({
       data: {
         form: {
-          id: 1,
+          id: 2,
           title: "Survey",
           title_vi: "",
           description: "",
           description_vi: "",
           is_visible: true,
+          is_archived: false,
+          sort_order: 0,
           opens_at: "2026-12-04T01:00:00.000Z",
           closes_at: "2026-12-10T01:00:00.000Z",
           allow_multiple_submissions: false,
+          audience_mode: "targeted",
+          audience_plans: ["student"],
+          audience_segments: [],
+          audience_emails: [],
           updated_at: "2026-12-03T15:00:00.000Z",
         },
         questions: [],
@@ -119,7 +150,7 @@ describe("admin feedbackQueries & audit labels", () => {
       error: null,
     });
 
-    await saveAdminFeedbackForm({
+    await saveAdminFeedbackForm(2, {
       title: "Survey",
       title_vi: "",
       description: "",
@@ -128,16 +159,36 @@ describe("admin feedbackQueries & audit labels", () => {
       opens_at: "2026-12-04T01:00:00.000Z",
       closes_at: "2026-12-10T01:00:00.000Z",
       allow_multiple_submissions: false,
+      audience_mode: "targeted",
+      audience_plans: ["student"],
+      audience_segments: [],
+      audience_emails: [],
       questions: [],
     });
 
     expect(rpcMock).toHaveBeenCalledWith(
       "admin_save_feedback_form",
       expect.objectContaining({
+        p_form_id: 2,
         p_opens_at: "2026-12-04T01:00:00.000Z",
         p_closes_at: "2026-12-10T01:00:00.000Z",
         p_allow_multiple_submissions: false,
+        p_audience_mode: "targeted",
+        p_audience_plans: ["student"],
       }),
+    );
+  });
+
+  it("forwards formId to list/get/summary/export RPCs", async () => {
+    rpcMock.mockResolvedValueOnce({ data: { forms: [] }, error: null });
+    await listAdminFeedbackForms();
+    expect(rpcMock).toHaveBeenCalledWith("admin_list_feedback_forms", { p_include_archived: true });
+
+    rpcMock.mockResolvedValueOnce({ data: { total_submissions: 0, unique_respondents: 0, questions: [] }, error: null });
+    await getAdminFeedbackSummary(3, { from: "", to: "", search: "" });
+    expect(rpcMock).toHaveBeenCalledWith(
+      "admin_feedback_summary",
+      expect.objectContaining({ p_form_id: 3 }),
     );
   });
 
@@ -164,17 +215,17 @@ describe("admin feedbackQueries & audit labels", () => {
         error: null,
       });
 
-    const csv = await exportAdminFeedbackCsv({ from: "2026-12-01", to: "2026-12-03", search: "" }, "en");
+    const csv = await exportAdminFeedbackCsv(2, { from: "2026-12-01", to: "2026-12-03", search: "" }, "en");
     expect(rpcMock).toHaveBeenCalledTimes(2);
     expect(rpcMock).toHaveBeenNthCalledWith(
       1,
       "admin_feedback_export_batch",
-      expect.objectContaining({ p_limit: 100, p_offset: 0 }),
+      expect.objectContaining({ p_form_id: 2, p_limit: 100, p_offset: 0 }),
     );
     expect(rpcMock).toHaveBeenNthCalledWith(
       2,
       "admin_feedback_export_batch",
-      expect.objectContaining({ p_limit: 100, p_offset: 1 }),
+      expect.objectContaining({ p_form_id: 2, p_limit: 100, p_offset: 1 }),
     );
     expect(csv.startsWith("\uFEFF")).toBe(true);
     expect(csv).toContain("note-s1");

@@ -127,6 +127,14 @@ export const QUESTION_PROMPT_MAX_LENGTH = 500;
 export const QUESTION_DESC_MAX_LENGTH = 1000;
 export const OPTION_LABEL_MAX_LENGTH = 200;
 export const SCALE_LABEL_MAX_LENGTH = 100;
+export const FEEDBACK_MAX_QUESTIONS = 100;
+
+export interface FeedbackAudienceRule {
+  audience_mode: FeedbackAudienceMode;
+  audience_plans: FeedbackPlanTarget[];
+  audience_segments: FeedbackSegmentTarget[];
+  audience_emails: string[];
+}
 
 export interface FeedbackOption {
   id: string;
@@ -148,19 +156,27 @@ export interface FeedbackQuestionConfig {
   allowed_categories?: FeedbackFileCategory[];
 }
 
-export interface FeedbackFormConfig {
+export interface FeedbackFormConfig extends FeedbackAudienceRule {
   id: number;
   title: string;
   title_vi: string;
   description: string;
   description_vi: string;
   is_visible: boolean;
+  is_archived: boolean;
+  sort_order: number;
   opens_at: string | null;
   closes_at: string | null;
   allow_multiple_submissions: boolean;
   updated_by?: string | null;
   created_at?: string;
   updated_at: string;
+}
+
+export interface AdminFeedbackFormListItem extends FeedbackFormConfig {
+  question_count: number;
+  total_submissions: number;
+  last_submission_at: string | null;
 }
 
 export type FeedbackSubmissionStatus =
@@ -230,6 +246,7 @@ export interface FeedbackAnswerValue {
 }
 
 export interface FeedbackFormSnapshot {
+  id?: number;
   title: string;
   title_vi: string;
   description: string;
@@ -247,6 +264,7 @@ export interface FeedbackQuestionSnapshot {
 
 export interface FeedbackSubmissionSummary {
   id: string;
+  form_id: number;
   submission_key?: string;
   user_id: string;
   submitter_email: string;
@@ -270,19 +288,33 @@ export interface FeedbackSubmissionAnswer {
   created_at: string;
 }
 
+export interface MyFeedbackFormSummary {
+  id: number;
+  title: string;
+  title_vi: string;
+  description: string;
+  description_vi: string;
+  sort_order: number;
+  opens_at: string | null;
+  closes_at: string | null;
+  allow_multiple_submissions: boolean;
+  updated_at: string;
+}
+
+export interface MyFeedbackFormItem {
+  form: MyFeedbackFormSummary;
+  questions: FeedbackQuestionPublic[];
+  submission_status: Exclude<FeedbackSubmissionStatus, "hidden" | "no_questions">;
+  can_submit: boolean;
+  past_submission_count: number;
+}
+
 export interface MyFeedbackState {
   is_visible: boolean;
+  has_any_visible_form: boolean;
   can_access_section: boolean;
-  can_submit: boolean;
-  submission_status: FeedbackSubmissionStatus;
   past_submission_count: number;
-  form: (FeedbackFormSnapshot & {
-    updated_at: string;
-    opens_at: string | null;
-    closes_at: string | null;
-    allow_multiple_submissions: boolean;
-  }) | null;
-  questions: FeedbackQuestionPublic[];
+  forms: MyFeedbackFormItem[];
 }
 
 export interface AdminFeedbackFormPayload {
@@ -367,6 +399,9 @@ export type FeedbackAdminValidationCode =
   | "form_description_too_long"
   | "schedule_window_invalid"
   | "publish_requires_question"
+  | "form_archived_cannot_publish"
+  | "form_audience_empty_target"
+  | "questions_too_many"
   | "question_prompt_required"
   | "question_prompt_too_long"
   | "question_description_too_long"
@@ -582,16 +617,13 @@ export function defaultConfigForQuestionType(
 
 /** Union (OR) customer-segment evaluation mirroring PostgreSQL `feedback_question_matches_user`. */
 export function matchesQuestionAudience(
-  question: Pick<
-    AdminFeedbackQuestion,
-    "audience_mode" | "audience_plans" | "audience_segments" | "audience_emails"
-  >,
+  rule: FeedbackAudienceRule,
   profile: FeedbackCustomerContext & { email?: string | null },
 ): boolean {
-  if (question.audience_mode === "all") return true;
-  if (question.audience_plans.includes(profile.effective_plan)) return true;
+  if (rule.audience_mode === "all") return true;
+  if (rule.audience_plans.includes(profile.effective_plan)) return true;
 
-  for (const seg of question.audience_segments) {
+  for (const seg of rule.audience_segments) {
     if (seg === "purchased_pack" && profile.purchased_pack) return true;
     if (seg === "spent_pack" && profile.spent_pack) return true;
     if (seg === "paying_customer" && profile.paying_customer) return true;
@@ -601,11 +633,26 @@ export function matchesQuestionAudience(
   const normalizedEmail = (profile.email ?? "").trim().toLowerCase();
   if (
     normalizedEmail &&
-    question.audience_emails.some((e) => e.trim().toLowerCase() === normalizedEmail)
+    rule.audience_emails.some((e) => e.trim().toLowerCase() === normalizedEmail)
   ) {
     return true;
   }
   return false;
+}
+
+/** Evaluate two-level form + per-question audience eligibility. */
+export function matchesFormAndQuestionsAudience(
+  formAudience: FeedbackAudienceRule,
+  questions: AdminFeedbackQuestion[],
+  profile: FeedbackCustomerContext & { email?: string | null },
+): { formMatches: boolean; questions: AdminFeedbackQuestion[] } {
+  if (!matchesQuestionAudience(formAudience, profile)) {
+    return { formMatches: false, questions: [] };
+  }
+  return {
+    formMatches: true,
+    questions: questions.filter((q) => matchesQuestionAudience(q, profile)),
+  };
 }
 
 /** Evaluate whether a schedule window is open, not open yet, or closed at `nowMs`. */
@@ -624,7 +671,19 @@ export function computeFeedbackWindowStatus(
 /** Validate the admin Feedback questionnaire + questions against `data-model.md` constraints. */
 export function validateAdminFeedbackForm(
   form: Pick<FeedbackFormConfig, "title" | "title_vi" | "description" | "description_vi" | "is_visible"> &
-    Partial<Pick<FeedbackFormConfig, "opens_at" | "closes_at" | "allow_multiple_submissions">>,
+    Partial<
+      Pick<
+        FeedbackFormConfig,
+        | "opens_at"
+        | "closes_at"
+        | "allow_multiple_submissions"
+        | "is_archived"
+        | "audience_mode"
+        | "audience_plans"
+        | "audience_segments"
+        | "audience_emails"
+      >
+    >,
   questions: AdminFeedbackQuestion[],
 ): FeedbackFormValidationError[] {
   const errors: FeedbackFormValidationError[] = [];
@@ -649,8 +708,24 @@ export function validateAdminFeedbackForm(
       errors.push({ scope: "form", code: "schedule_window_invalid" });
     }
   }
+  if (form.audience_mode === "targeted") {
+    const cleanEmails = (form.audience_emails ?? []).map((e) => e.trim()).filter(Boolean);
+    if (
+      (form.audience_plans ?? []).length === 0 &&
+      (form.audience_segments ?? []).length === 0 &&
+      cleanEmails.length === 0
+    ) {
+      errors.push({ scope: "form", code: "form_audience_empty_target" });
+    }
+  }
+  if (form.is_archived && form.is_visible) {
+    errors.push({ scope: "form", code: "form_archived_cannot_publish" });
+  }
   if (form.is_visible && questions.length === 0) {
     errors.push({ scope: "form", code: "publish_requires_question" });
+  }
+  if (questions.length > FEEDBACK_MAX_QUESTIONS) {
+    errors.push({ scope: "form", code: "questions_too_many" });
   }
 
   questions.forEach((q, idx) => {

@@ -4,15 +4,20 @@ import {
   supabase,
   type AdminFeedbackExportBatch,
   type AdminFeedbackExportRow,
+  type AdminFeedbackFormListItem,
   type AdminFeedbackFormPayload,
   type AdminFeedbackQuestion,
   type AdminFeedbackSubmissionsPage,
   type AdminFeedbackSummary,
+  type FeedbackAudienceMode,
   type FeedbackFormConfig,
   type FeedbackLanguage,
+  type FeedbackPlanTarget,
+  type FeedbackSegmentTarget,
   type FeedbackSubmissionAnswer,
+  type FeedbackXlsxImportMode,
 } from "@etymos/shared";
-import { friendlyError } from "./errors";
+import { extractErrorMessage, friendlyError } from "./errors";
 import { t } from "./i18n";
 
 export interface AdminFeedbackFormDraftInput {
@@ -24,11 +29,26 @@ export interface AdminFeedbackFormDraftInput {
   opens_at: string | null;
   closes_at: string | null;
   allow_multiple_submissions: boolean;
+  audience_mode: FeedbackAudienceMode;
+  audience_plans: FeedbackPlanTarget[];
+  audience_segments: FeedbackSegmentTarget[];
+  audience_emails: string[];
   questions: AdminFeedbackQuestion[];
+  source?: "manual" | "xlsx_import";
+  importMode?: FeedbackXlsxImportMode | null;
 }
 
 export function friendlyFeedbackAdminError(err: unknown): string {
-  const msg = err instanceof Error ? err.message : String(err ?? "");
+  const msg = extractErrorMessage(err);
+  if (msg.includes("feedback_form_not_found")) {
+    return t("Feedback form not found.");
+  }
+  if (msg.includes("feedback_form_has_submissions")) {
+    return t("Forms with recorded responses cannot be deleted. Archive the form instead.");
+  }
+  if (msg.includes("feedback_form_cannot_publish_archived")) {
+    return t("Restore this archived form before making it visible on the user site.");
+  }
   if (msg.includes("feedback_empty_cannot_publish")) {
     return t("Add at least one valid question and a form title before showing Feedback on the user site.");
   }
@@ -43,6 +63,12 @@ export function friendlyFeedbackAdminError(err: unknown): string {
   }
   if (msg.includes("feedback_invalid_form:window_invalid")) {
     return t("Close time must be after open time.");
+  }
+  if (msg.includes("feedback_invalid_form:audience_empty_target")) {
+    return t("Form target audience requires at least one customer plan, segment, or email.");
+  }
+  if (msg.includes("feedback_invalid_form:too_many_questions")) {
+    return t("A feedback form can contain at most 100 questions.");
   }
   const qMatch = /feedback_invalid_question:(\d+):([a-z0-9_]+)/i.exec(msg);
   if (qMatch) {
@@ -60,16 +86,8 @@ export function friendlyFeedbackAdminError(err: unknown): string {
   return friendlyError(err);
 }
 
-export async function loadAdminFeedbackForm(): Promise<AdminFeedbackFormPayload> {
-  const { data, error } = await supabase.rpc("admin_get_feedback_form");
-  if (error) throw error;
-  return data as AdminFeedbackFormPayload;
-}
-
-export async function saveAdminFeedbackForm(
-  input: AdminFeedbackFormDraftInput,
-): Promise<AdminFeedbackFormPayload> {
-  const payload = input.questions.map((q) => ({
+function serializeQuestions(questions: AdminFeedbackQuestion[]) {
+  return questions.map((q) => ({
     id: q.id,
     question_type: q.question_type,
     prompt: q.prompt,
@@ -83,30 +101,123 @@ export async function saveAdminFeedbackForm(
     audience_segments: q.audience_segments,
     audience_emails: q.audience_emails,
   }));
+}
 
-  const { data, error } = await supabase.rpc("admin_save_feedback_form", {
+export async function listAdminFeedbackForms(
+  includeArchived = true,
+): Promise<AdminFeedbackFormListItem[]> {
+  const { data, error } = await supabase.rpc("admin_list_feedback_forms", {
+    p_include_archived: includeArchived,
+  });
+  if (error) throw error;
+  return ((data as { forms?: AdminFeedbackFormListItem[] } | null)?.forms ?? []) as AdminFeedbackFormListItem[];
+}
+
+export async function loadAdminFeedbackForm(formId: number): Promise<AdminFeedbackFormPayload> {
+  const { data, error } = await supabase.rpc("admin_get_feedback_form", {
+    p_form_id: formId,
+  });
+  if (error) throw error;
+  return data as AdminFeedbackFormPayload;
+}
+
+export async function createAdminFeedbackForm(
+  input: AdminFeedbackFormDraftInput,
+): Promise<AdminFeedbackFormPayload> {
+  const { data, error } = await supabase.rpc("admin_create_feedback_form", {
     p_title: input.title,
     p_title_vi: input.title_vi,
     p_description: input.description,
     p_description_vi: input.description_vi,
     p_is_visible: input.is_visible,
-    p_questions: payload,
+    p_questions: serializeQuestions(input.questions),
     p_opens_at: input.opens_at,
     p_closes_at: input.closes_at,
     p_allow_multiple_submissions: input.allow_multiple_submissions,
+    p_audience_mode: input.audience_mode,
+    p_audience_plans: input.audience_plans,
+    p_audience_segments: input.audience_segments,
+    p_audience_emails: input.audience_emails,
+    p_source: input.source ?? "manual",
+  });
+  if (error) throw error;
+  return data as AdminFeedbackFormPayload;
+}
+
+export async function saveAdminFeedbackForm(
+  formId: number,
+  input: AdminFeedbackFormDraftInput,
+): Promise<AdminFeedbackFormPayload> {
+  const { data, error } = await supabase.rpc("admin_save_feedback_form", {
+    p_form_id: formId,
+    p_title: input.title,
+    p_title_vi: input.title_vi,
+    p_description: input.description,
+    p_description_vi: input.description_vi,
+    p_is_visible: input.is_visible,
+    p_questions: serializeQuestions(input.questions),
+    p_opens_at: input.opens_at,
+    p_closes_at: input.closes_at,
+    p_allow_multiple_submissions: input.allow_multiple_submissions,
+    p_audience_mode: input.audience_mode,
+    p_audience_plans: input.audience_plans,
+    p_audience_segments: input.audience_segments,
+    p_audience_emails: input.audience_emails,
+    p_import_mode: input.importMode ?? null,
   });
   if (error) throw error;
   return data as AdminFeedbackFormPayload;
 }
 
 export async function setAdminFeedbackVisibility(
+  formId: number,
   isVisible: boolean,
 ): Promise<FeedbackFormConfig> {
   const { data, error } = await supabase.rpc("admin_set_feedback_visibility", {
+    p_form_id: formId,
     p_is_visible: isVisible,
   });
   if (error) throw error;
   return data as FeedbackFormConfig;
+}
+
+export async function duplicateAdminFeedbackForm(
+  formId: number,
+): Promise<AdminFeedbackFormPayload> {
+  const { data, error } = await supabase.rpc("admin_duplicate_feedback_form", {
+    p_form_id: formId,
+  });
+  if (error) throw error;
+  return data as AdminFeedbackFormPayload;
+}
+
+export async function archiveAdminFeedbackForm(
+  formId: number,
+  archived = true,
+): Promise<FeedbackFormConfig> {
+  const { data, error } = await supabase.rpc("admin_archive_feedback_form", {
+    p_form_id: formId,
+    p_archived: archived,
+  });
+  if (error) throw error;
+  return data as FeedbackFormConfig;
+}
+
+export async function deleteAdminFeedbackForm(formId: number): Promise<void> {
+  const { error } = await supabase.rpc("admin_delete_feedback_form", {
+    p_form_id: formId,
+  });
+  if (error) throw error;
+}
+
+export async function reorderAdminFeedbackForms(
+  formIds: number[],
+): Promise<AdminFeedbackFormListItem[]> {
+  const { data, error } = await supabase.rpc("admin_reorder_feedback_forms", {
+    p_form_ids: formIds,
+  });
+  if (error) throw error;
+  return ((data as { forms?: AdminFeedbackFormListItem[] } | null)?.forms ?? []) as AdminFeedbackFormListItem[];
 }
 
 export interface AdminFeedbackFilters {
@@ -127,19 +238,25 @@ function dateRangeParams(filters: AdminFeedbackFilters): {
 }
 
 export async function getAdminFeedbackSummary(
+  formId: number,
   filters: AdminFeedbackFilters,
 ): Promise<AdminFeedbackSummary> {
-  const { data, error } = await supabase.rpc("admin_feedback_summary", dateRangeParams(filters));
+  const { data, error } = await supabase.rpc("admin_feedback_summary", {
+    p_form_id: formId,
+    ...dateRangeParams(filters),
+  });
   if (error) throw error;
   return data as AdminFeedbackSummary;
 }
 
 export async function listAdminFeedbackSubmissions(
+  formId: number,
   filters: AdminFeedbackFilters,
   limit = 25,
   offset = 0,
 ): Promise<AdminFeedbackSubmissionsPage> {
   const { data, error } = await supabase.rpc("admin_feedback_submissions", {
+    p_form_id: formId,
     ...dateRangeParams(filters),
     p_limit: limit,
     p_offset: offset,
@@ -163,6 +280,7 @@ export async function getAdminSubmissionAnswers(
 }
 
 export async function exportAdminFeedbackCsv(
+  formId: number,
   filters: AdminFeedbackFilters,
   lang: FeedbackLanguage,
 ): Promise<string> {
@@ -173,6 +291,7 @@ export async function exportAdminFeedbackCsv(
 
   do {
     const { data, error } = await supabase.rpc("admin_feedback_export_batch", {
+      p_form_id: formId,
       ...dateRangeParams(filters),
       p_limit: batchSize,
       p_offset: offset,

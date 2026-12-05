@@ -1,5 +1,8 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { AnimatePresence, MotionConfig, m } from "motion/react";
 import {
+  ArrowLeft,
   ChatCenteredText,
   CheckCircle,
   Clock,
@@ -13,6 +16,7 @@ import { Skeleton } from "../../components/ui/Skeleton";
 import { useFeedback } from "../../lib/feedback";
 import { currentLocale, getLanguage, t, tr } from "../../lib/i18n";
 import { FeedbackForm } from "./FeedbackForm";
+import { FormDirectory } from "./FormDirectory";
 import { SubmissionHistory } from "./SubmissionHistory";
 
 type Tab = "submit" | "history";
@@ -31,25 +35,65 @@ export default function FeedbackPage() {
   const {
     loaded,
     is_visible,
-    submission_status,
     past_submission_count,
-    form,
-    questions,
+    forms,
     refresh,
   } = useFeedback();
 
   const lang = getLanguage() as FeedbackLanguage;
-  const [tab, setTab] = useState<Tab>("submit");
+  const [searchParams, setSearchParams] = useSearchParams();
   const [historyRefreshSignal, setHistoryRefreshSignal] = useState(0);
-  const [justSubmitted, setJustSubmitted] = useState(false);
+  const [justSubmittedFormId, setJustSubmittedFormId] = useState<number | null>(null);
 
-  const hasEligibleQuestions = questions.length > 0;
+  const hasAnyForms = forms.length > 0;
+  const tabParam = searchParams.get("tab") === "history" ? "history" : "submit";
+  const effectiveTab: Tab = hasAnyForms ? tabParam : "history";
 
-  useEffect(() => {
-    if (loaded && is_visible && !hasEligibleQuestions && past_submission_count > 0) {
-      setTab("history");
+  const requestedFormParam = searchParams.get("form");
+  const requestedFormId = requestedFormParam ? Number(requestedFormParam) : NaN;
+  const selectedItem =
+    forms.length === 1
+      ? forms[0]
+      : Number.isFinite(requestedFormId)
+        ? forms.find((item) => item.form.id === requestedFormId) ?? null
+        : null;
+
+  function setTab(nextTab: Tab) {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (nextTab === "history") {
+        next.set("tab", "history");
+      } else {
+        next.delete("tab");
+      }
+      return next;
+    });
+  }
+
+  function selectForm(formId: number) {
+    setJustSubmittedFormId(null);
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete("tab");
+      next.set("form", String(formId));
+      return next;
+    });
+    if (typeof window !== "undefined" && window.scrollY > 80) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
-  }, [loaded, is_visible, hasEligibleQuestions, past_submission_count]);
+  }
+
+  function clearSelectedForm() {
+    setJustSubmittedFormId(null);
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete("form");
+      return next;
+    });
+    if (typeof window !== "undefined" && window.scrollY > 80) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
 
   if (!loaded) {
     return (
@@ -89,7 +133,7 @@ export default function FeedbackPage() {
     );
   }
 
-  if (!hasEligibleQuestions && past_submission_count === 0) {
+  if (!hasAnyForms && past_submission_count === 0) {
     return (
       <div className="studio-page mx-auto max-w-2xl px-5 py-14 sm:px-8">
         <div className="studio-card flex flex-col items-center rounded-[var(--radius-card-lg)] border border-line bg-white px-6 py-12 text-center">
@@ -108,12 +152,20 @@ export default function FeedbackPage() {
     );
   }
 
-  const effectiveTab: Tab = hasEligibleQuestions ? tab : "history";
-  const resolvedFormTitle = form ? pickBilingual(form.title, form.title_vi, lang) : "";
-  const resolvedFormDesc = form ? pickBilingual(form.description, form.description_vi, lang) : "";
+  const activeForm = selectedItem?.form ?? null;
+  const activeQuestions = selectedItem?.questions ?? [];
+  const activeStatus = selectedItem?.submission_status ?? "hidden";
+  const resolvedFormTitle = activeForm
+    ? pickBilingual(activeForm.title, activeForm.title_vi, lang)
+    : "";
+  const resolvedFormDesc = activeForm
+    ? pickBilingual(activeForm.description, activeForm.description_vi, lang)
+    : "";
+  const justSubmitted = Boolean(activeForm && justSubmittedFormId === activeForm.id);
 
   return (
-    <div className="studio-page mx-auto max-w-3xl px-5 py-10 sm:px-8">
+    <MotionConfig reducedMotion="user">
+      <div className="studio-page mx-auto max-w-3xl px-5 py-10 sm:px-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-h1 font-bold tracking-tight text-navy-900">{t("Feedback")}</h1>
@@ -124,7 +176,7 @@ export default function FeedbackPage() {
       </div>
 
       <div className="mt-6 flex items-center gap-1 border-b border-line">
-        {hasEligibleQuestions && (
+        {hasAnyForms && (
           <button
             type="button"
             onClick={() => setTab("submit")}
@@ -159,159 +211,243 @@ export default function FeedbackPage() {
         </button>
       </div>
 
-      {!hasEligibleQuestions && past_submission_count > 0 && (
+      {!hasAnyForms && past_submission_count > 0 && (
         <div className="mt-5 rounded-[var(--radius-card)] border border-line bg-white px-4 py-3 text-sm text-ink-600">
           {t("No new feedback questions currently apply to your account, so you are viewing your previous submissions in read-only mode.")}
         </div>
       )}
 
       <div className="mt-6">
-        {effectiveTab === "submit" && form ? (
-          submission_status === "not_open_yet" ? (
-            <div className="space-y-4">
-              <div className="studio-card rounded-[var(--radius-card-lg)] border border-t-4 border-line border-t-brand-500 bg-white p-6">
-                <h2 className="text-xl font-bold text-navy-900">{resolvedFormTitle}</h2>
-                {resolvedFormDesc && (
-                  <p className="mt-2 whitespace-pre-line text-sm text-ink-600">{resolvedFormDesc}</p>
-                )}
-                {(form.opens_at || form.closes_at) && (
-                  <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-ink-500">
-                    {form.opens_at && (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-2.5 py-0.5">
-                        <Clock size={13} className="shrink-0 text-ink-400" />
-                        {t("Opens: {{when}}", { when: formatFeedbackDate(form.opens_at) })}
-                      </span>
+        <AnimatePresence mode="wait" initial={false}>
+        {effectiveTab === "submit" ? (
+          selectedItem && activeForm ? (
+            <m.div
+              key={`form-${activeForm.id}`}
+              initial={{ opacity: 0, x: 20, y: 6 }}
+              animate={{
+                opacity: 1,
+                x: 0,
+                y: 0,
+                transition: { duration: 0.28, ease: [0.22, 1, 0.36, 1] },
+              }}
+              exit={{
+                opacity: 0,
+                x: 16,
+                transition: { duration: 0.18, ease: [0.4, 0, 0.2, 1] },
+              }}
+              className="space-y-4"
+            >
+              {forms.length >= 2 && (
+                <div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={clearSelectedForm}
+                  >
+                    <ArrowLeft size={14} />
+                    {t("Back to feedback forms")}
+                  </Button>
+                </div>
+              )}
+
+              {activeStatus === "not_open_yet" ? (
+                <div className="space-y-4">
+                  <div className="studio-card rounded-[var(--radius-card-lg)] border border-t-4 border-line border-t-brand-500 bg-white p-6">
+                    <h2 className="text-xl font-bold text-navy-900">{resolvedFormTitle}</h2>
+                    {resolvedFormDesc && (
+                      <p className="mt-2 whitespace-pre-line text-sm text-ink-600">
+                        {resolvedFormDesc}
+                      </p>
                     )}
-                    {form.closes_at && (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-2.5 py-0.5">
-                        <Clock size={13} className="shrink-0 text-ink-400" />
-                        {t("Closes: {{when}}", { when: formatFeedbackDate(form.closes_at) })}
-                      </span>
+                    {(activeForm.opens_at || activeForm.closes_at) && (
+                      <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-ink-500">
+                        {activeForm.opens_at && (
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-2.5 py-0.5">
+                            <Clock size={13} className="shrink-0 text-ink-400" />
+                            {t("Opens: {{when}}", {
+                              when: formatFeedbackDate(activeForm.opens_at),
+                            })}
+                          </span>
+                        )}
+                        {activeForm.closes_at && (
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-2.5 py-0.5">
+                            <Clock size={13} className="shrink-0 text-ink-400" />
+                            {t("Closes: {{when}}", {
+                              when: formatFeedbackDate(activeForm.closes_at),
+                            })}
+                          </span>
+                        )}
+                      </div>
                     )}
                   </div>
-                )}
-              </div>
-              <div className="studio-card rounded-[var(--radius-card-lg)] border border-line bg-white p-8 text-center">
-                <Clock size={36} className="mx-auto text-brand-500" />
-                <h3 className="mt-3 text-lg font-semibold text-navy-900">
-                  {t("Submissions are not open yet")}
-                </h3>
-                <p className="mx-auto mt-1.5 max-w-md text-sm text-ink-500">
-                  {t("This feedback form opens on {{when}}.", {
-                    when: formatFeedbackDate(form.opens_at),
-                  })}
-                </p>
-                {form.closes_at && (
-                  <p className="mt-1 text-xs text-ink-400">
-                    {t("Closes on {{when}}.", { when: formatFeedbackDate(form.closes_at) })}
+                  <div className="studio-card rounded-[var(--radius-card-lg)] border border-line bg-white p-8 text-center">
+                    <Clock size={36} className="mx-auto text-brand-500" />
+                    <h3 className="mt-3 text-lg font-semibold text-navy-900">
+                      {t("Submissions are not open yet")}
+                    </h3>
+                    <p className="mx-auto mt-1.5 max-w-md text-sm text-ink-500">
+                      {t("This feedback form opens on {{when}}.", {
+                        when: formatFeedbackDate(activeForm.opens_at),
+                      })}
+                    </p>
+                    {activeForm.closes_at && (
+                      <p className="mt-1 text-xs text-ink-400">
+                        {t("Closes on {{when}}.", {
+                          when: formatFeedbackDate(activeForm.closes_at),
+                        })}
+                      </p>
+                    )}
+                    {past_submission_count > 0 && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="mt-6"
+                        onClick={() => setTab("history")}
+                      >
+                        {t("View my submissions")}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              ) : activeStatus === "closed" ? (
+                <div className="space-y-4">
+                  <div className="studio-card rounded-[var(--radius-card-lg)] border border-t-4 border-line border-t-brand-500 bg-white p-6">
+                    <h2 className="text-xl font-bold text-navy-900">{resolvedFormTitle}</h2>
+                    {resolvedFormDesc && (
+                      <p className="mt-2 whitespace-pre-line text-sm text-ink-600">
+                        {resolvedFormDesc}
+                      </p>
+                    )}
+                    {(activeForm.opens_at || activeForm.closes_at) && (
+                      <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-ink-500">
+                        {activeForm.opens_at && (
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-2.5 py-0.5">
+                            <Clock size={13} className="shrink-0 text-ink-400" />
+                            {t("Opens: {{when}}", {
+                              when: formatFeedbackDate(activeForm.opens_at),
+                            })}
+                          </span>
+                        )}
+                        {activeForm.closes_at && (
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-2.5 py-0.5">
+                            <Clock size={13} className="shrink-0 text-ink-400" />
+                            {t("Closes: {{when}}", {
+                              when: formatFeedbackDate(activeForm.closes_at),
+                            })}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  <div className="studio-card rounded-[var(--radius-card-lg)] border border-line bg-white p-8 text-center">
+                    <LockSimple size={36} className="mx-auto text-ink-400" />
+                    <h3 className="mt-3 text-lg font-semibold text-navy-900">
+                      {t("Submissions are closed")}
+                    </h3>
+                    <p className="mx-auto mt-1.5 max-w-md text-sm text-ink-500">
+                      {t("This feedback form closed on {{when}}.", {
+                        when: formatFeedbackDate(activeForm.closes_at),
+                      })}
+                    </p>
+                    {past_submission_count > 0 && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="mt-6"
+                        onClick={() => setTab("history")}
+                      >
+                        {t("View my submissions")}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              ) : activeStatus === "already_submitted" ? (
+                <div className="studio-card rounded-[var(--radius-card-lg)] border border-line bg-white p-8 text-center">
+                  <CheckCircle size={40} weight="fill" className="mx-auto text-success" />
+                  <h2 className="mt-3 text-lg font-semibold text-navy-900">
+                    {justSubmitted
+                      ? t("Thank you for your feedback!")
+                      : t("You have already submitted your response")}
+                  </h2>
+                  <p className="mx-auto mt-1.5 max-w-md text-sm text-ink-500">
+                    {t("This feedback form accepts one submission per account. You can review your previous response in read-only mode.")}
                   </p>
-                )}
-                {past_submission_count > 0 && (
                   <Button
                     type="button"
-                    variant="outline"
                     className="mt-6"
-                    onClick={() => setTab("history")}
+                    onClick={() => {
+                      setHistoryRefreshSignal((c) => c + 1);
+                      setTab("history");
+                    }}
                   >
                     {t("View my submissions")}
                   </Button>
-                )}
-              </div>
-            </div>
-          ) : submission_status === "closed" ? (
-            <div className="space-y-4">
-              <div className="studio-card rounded-[var(--radius-card-lg)] border border-t-4 border-line border-t-brand-500 bg-white p-6">
-                <h2 className="text-xl font-bold text-navy-900">{resolvedFormTitle}</h2>
-                {resolvedFormDesc && (
-                  <p className="mt-2 whitespace-pre-line text-sm text-ink-600">{resolvedFormDesc}</p>
-                )}
-                {(form.opens_at || form.closes_at) && (
-                  <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-ink-500">
-                    {form.opens_at && (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-2.5 py-0.5">
-                        <Clock size={13} className="shrink-0 text-ink-400" />
-                        {t("Opens: {{when}}", { when: formatFeedbackDate(form.opens_at) })}
-                      </span>
-                    )}
-                    {form.closes_at && (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-2.5 py-0.5">
-                        <Clock size={13} className="shrink-0 text-ink-400" />
-                        {t("Closes: {{when}}", { when: formatFeedbackDate(form.closes_at) })}
-                      </span>
-                    )}
-                  </div>
-                )}
-              </div>
-              <div className="studio-card rounded-[var(--radius-card-lg)] border border-line bg-white p-8 text-center">
-                <LockSimple size={36} className="mx-auto text-ink-400" />
-                <h3 className="mt-3 text-lg font-semibold text-navy-900">
-                  {t("Submissions are closed")}
-                </h3>
-                <p className="mx-auto mt-1.5 max-w-md text-sm text-ink-500">
-                  {t("This feedback form closed on {{when}}.", {
-                    when: formatFeedbackDate(form.closes_at),
-                  })}
-                </p>
-                {past_submission_count > 0 && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="mt-6"
-                    onClick={() => setTab("history")}
-                  >
-                    {t("View my submissions")}
-                  </Button>
-                )}
-              </div>
-            </div>
-          ) : submission_status === "already_submitted" ? (
-            <div className="studio-card rounded-[var(--radius-card-lg)] border border-line bg-white p-8 text-center">
-              <CheckCircle size={40} weight="fill" className="mx-auto text-success" />
-              <h2 className="mt-3 text-lg font-semibold text-navy-900">
-                {justSubmitted
-                  ? t("Thank you for your feedback!")
-                  : t("You have already submitted your response")}
-              </h2>
-              <p className="mx-auto mt-1.5 max-w-md text-sm text-ink-500">
-                {t("This feedback form accepts one submission per account. You can review your previous response in read-only mode.")}
-              </p>
-              <Button
-                type="button"
-                className="mt-6"
-                onClick={() => {
-                  setHistoryRefreshSignal((c) => c + 1);
-                  setTab("history");
-                }}
-              >
-                {t("View my submissions")}
-              </Button>
-            </div>
+                </div>
+              ) : (
+                <FeedbackForm
+                  key={activeForm.id}
+                  formId={activeForm.id}
+                  title={activeForm.title}
+                  titleVi={activeForm.title_vi}
+                  description={activeForm.description}
+                  descriptionVi={activeForm.description_vi}
+                  allowMultiple={activeForm.allow_multiple_submissions}
+                  opensAt={activeForm.opens_at}
+                  closesAt={activeForm.closes_at}
+                  questions={activeQuestions}
+                  onSubmitted={async () => {
+                    setJustSubmittedFormId(activeForm.id);
+                    await refresh();
+                    setHistoryRefreshSignal((c) => c + 1);
+                  }}
+                  onViewHistory={() => {
+                    setJustSubmittedFormId(null);
+                    setHistoryRefreshSignal((c) => c + 1);
+                    setTab("history");
+                  }}
+                />
+              )}
+            </m.div>
           ) : (
-            <FeedbackForm
-              title={form.title}
-              titleVi={form.title_vi}
-              description={form.description}
-              descriptionVi={form.description_vi}
-              allowMultiple={form.allow_multiple_submissions}
-              opensAt={form.opens_at}
-              closesAt={form.closes_at}
-              questions={questions}
-              onSubmitted={async () => {
-                setJustSubmitted(true);
-                await refresh();
-                setHistoryRefreshSignal((c) => c + 1);
+            <m.div
+              key="directory"
+              initial={{ opacity: 0, x: -16 }}
+              animate={{
+                opacity: 1,
+                x: 0,
+                transition: { duration: 0.26, ease: [0.22, 1, 0.36, 1] },
               }}
-              onViewHistory={() => {
-                setJustSubmitted(false);
-                setHistoryRefreshSignal((c) => c + 1);
-                setTab("history");
+              exit={{
+                opacity: 0,
+                x: -14,
+                transition: { duration: 0.16, ease: [0.4, 0, 0.2, 1] },
               }}
-            />
+            >
+              <FormDirectory forms={forms} onSelectForm={selectForm} />
+            </m.div>
           )
         ) : (
-          <SubmissionHistory refreshSignal={historyRefreshSignal} />
+          <m.div
+            key="history"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{
+              opacity: 1,
+              y: 0,
+              transition: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
+            }}
+            exit={{
+              opacity: 0,
+              y: -8,
+              transition: { duration: 0.16, ease: [0.4, 0, 0.2, 1] },
+            }}
+          >
+            <SubmissionHistory refreshSignal={historyRefreshSignal} />
+          </m.div>
         )}
+        </AnimatePresence>
       </div>
     </div>
+    </MotionConfig>
   );
 }

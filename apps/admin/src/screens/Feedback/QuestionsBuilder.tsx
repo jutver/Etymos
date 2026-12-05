@@ -1,15 +1,20 @@
-import { Clock, Plus } from "@phosphor-icons/react";
+import { Clock, Plus, UsersThree } from "@phosphor-icons/react";
 import {
+  FEEDBACK_MAX_QUESTIONS,
   FEEDBACK_QUESTION_TYPES,
   FORM_DESC_MAX_LENGTH,
   FORM_TITLE_MAX_LENGTH,
   cn,
   defaultConfigForQuestionType,
   type AdminFeedbackQuestion,
+  type FeedbackAudienceMode,
   type FeedbackFormValidationError,
+  type FeedbackPlanTarget,
   type FeedbackQuestionType,
+  type FeedbackSegmentTarget,
 } from "@etymos/shared";
 import { t } from "../../lib/i18n";
+import { AudienceEditor } from "./AudienceEditor";
 import { QUESTION_TYPE_LABELS, QuestionCard, validationErrorMessage } from "./QuestionCard";
 
 const INPUT =
@@ -37,6 +42,10 @@ interface QuestionsBuilderProps {
   opensAt: string | null;
   closesAt: string | null;
   allowMultipleSubmissions: boolean;
+  audienceMode: FeedbackAudienceMode;
+  audiencePlans: FeedbackPlanTarget[];
+  audienceSegments: FeedbackSegmentTarget[];
+  audienceEmails: string[];
   questions: AdminFeedbackQuestion[];
   questionResponseCounts: Record<string, number>;
   errors: FeedbackFormValidationError[];
@@ -48,6 +57,10 @@ interface QuestionsBuilderProps {
     opens_at?: string | null;
     closes_at?: string | null;
     allow_multiple_submissions?: boolean;
+    audience_mode?: FeedbackAudienceMode;
+    audience_plans?: FeedbackPlanTarget[];
+    audience_segments?: FeedbackSegmentTarget[];
+    audience_emails?: string[];
   }) => void;
   onQuestionsChange: (next: AdminFeedbackQuestion[]) => void;
 }
@@ -82,6 +95,10 @@ export function QuestionsBuilder({
   opensAt,
   closesAt,
   allowMultipleSubmissions,
+  audienceMode,
+  audiencePlans,
+  audienceSegments,
+  audienceEmails,
   questions,
   questionResponseCounts,
   errors,
@@ -90,6 +107,7 @@ export function QuestionsBuilder({
 }: QuestionsBuilderProps) {
   const formErrors = errors.filter((e) => e.scope === "form");
   const hasScheduleError = formErrors.some((e) => e.code === "schedule_window_invalid");
+  const hasFormAudienceError = formErrors.some((e) => e.code === "form_audience_empty_target");
 
   function addQuestion(type: FeedbackQuestionType = "multiple_choice") {
     onQuestionsChange([...questions, makeNewQuestion(type, questions.length)]);
@@ -321,6 +339,27 @@ export function QuestionsBuilder({
         </div>
       </section>
 
+      <section className="rounded-card border border-border bg-surface p-5 shadow-card">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <UsersThree size={17} weight="bold" className="text-accent" />
+            <h2 className="text-h2 font-semibold text-fg">{t("Form target audience")}</h2>
+          </div>
+          <p className="text-caption text-fg-subtle">
+            {t("Restrict who can see this form at all; individual questions can still narrow further.")}
+          </p>
+        </div>
+        <AudienceEditor
+          mode={audienceMode}
+          plans={audiencePlans}
+          segments={audienceSegments}
+          emails={audienceEmails}
+          hasError={hasFormAudienceError}
+          hintText={t("Users only see this form if they pass this gate AND match at least one active question below.")}
+          onChange={onFormChange}
+        />
+      </section>
+
       {questions.length === 0 ? (
         <div className="rounded-card border border-dashed border-border bg-surface p-8 text-center">
           <p className="text-body font-semibold text-fg">{t("No questions yet")}</p>
@@ -351,8 +390,9 @@ export function QuestionsBuilder({
       <div className="flex flex-wrap items-center gap-2 rounded-card border border-border bg-surface p-3.5 shadow-card">
         <button
           type="button"
+          disabled={questions.length >= FEEDBACK_MAX_QUESTIONS}
           onClick={() => addQuestion("multiple_choice")}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-control bg-accent px-3.5 py-2 text-caption font-semibold text-white transition hover:bg-accent-hover"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-control bg-accent px-3.5 py-2 text-caption font-semibold text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Plus size={15} weight="bold" />
           {t("Add question")}
@@ -362,8 +402,9 @@ export function QuestionsBuilder({
             <button
               key={type}
               type="button"
+              disabled={questions.length >= FEEDBACK_MAX_QUESTIONS}
               onClick={() => addQuestion(type)}
-              className="cursor-pointer rounded-control border border-border bg-surface-muted px-2.5 py-1.5 text-caption font-medium text-fg-muted transition hover:bg-surface-raised hover:text-fg"
+              className="cursor-pointer rounded-control border border-border bg-surface-muted px-2.5 py-1.5 text-caption font-medium text-fg-muted transition hover:bg-surface-raised hover:text-fg disabled:cursor-not-allowed disabled:opacity-50"
             >
               + {t(QUESTION_TYPE_LABELS[type])}
             </button>

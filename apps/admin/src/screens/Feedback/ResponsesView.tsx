@@ -22,7 +22,11 @@ import { ResponseSummary } from "./ResponseSummary";
 type SubTab = "summary" | "individual";
 const PAGE_SIZE = 25;
 
-export function ResponsesView() {
+interface ResponsesViewProps {
+  formId: number;
+}
+
+export function ResponsesView({ formId }: ResponsesViewProps) {
   const [subTab, setSubTab] = useState<SubTab>("summary");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -45,13 +49,17 @@ export function ResponsesView() {
   }, [searchInput]);
 
   useEffect(() => {
+    setPageIdx(0);
+  }, [formId]);
+
+  useEffect(() => {
     let cancelled = false;
     const filters: AdminFeedbackFilters = { from, to, search: debouncedSearch };
     setLoading(true);
     setError(null);
     Promise.all([
-      getAdminFeedbackSummary(filters),
-      listAdminFeedbackSubmissions(filters, PAGE_SIZE, pageIdx * PAGE_SIZE),
+      getAdminFeedbackSummary(formId, filters),
+      listAdminFeedbackSubmissions(formId, filters, PAGE_SIZE, pageIdx * PAGE_SIZE),
     ])
       .then(([sum, subPage]) => {
         if (!cancelled) {
@@ -68,7 +76,7 @@ export function ResponsesView() {
     return () => {
       cancelled = true;
     };
-  }, [from, to, debouncedSearch, pageIdx]);
+  }, [formId, from, to, debouncedSearch, pageIdx]);
 
   async function handleExportCsv() {
     if (!summary || summary.total_submissions === 0) return;
@@ -76,6 +84,7 @@ export function ResponsesView() {
     try {
       const lang = getLanguage() as FeedbackLanguage;
       const csv = await exportAdminFeedbackCsv(
+        formId,
         { from, to, search: debouncedSearch },
         lang,
       );
@@ -83,7 +92,7 @@ export function ResponsesView() {
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `etymos-feedback-${new Date().toISOString().slice(0, 10)}.csv`;
+      link.download = `etymos-feedback-form-${formId}-${new Date().toISOString().slice(0, 10)}.csv`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);

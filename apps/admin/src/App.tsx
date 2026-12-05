@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate, useParams } from "react-router-dom";
 import { useLanguage } from "./lib/i18n";
 import { RequireAdmin } from "./components/auth/RequireAdmin";
 import { AdminShell } from "./components/layout/AdminShell";
@@ -28,6 +28,7 @@ const SupportTicketDetailPage = lazy(() => import("./screens/Support/TicketDetai
 const FeatureFlagsPage = lazy(() => import("./screens/Config/FeatureFlags"));
 const AnnouncementsPage = lazy(() => import("./screens/Announcements"));
 const FeedbackPage = lazy(() => import("./screens/Feedback"));
+const FeedbackFormDetailPage = lazy(() => import("./screens/Feedback/FormDetailPage"));
 const SystemHealthPage = lazy(() => import("./screens/Config/SystemHealth"));
 const AccessPage = lazy(() => import("./screens/Waitlist/Access"));
 const PlansAndPacksPage = lazy(() => import("./screens/Pricing/PlansAndPacks"));
@@ -39,6 +40,11 @@ const LiveLogPage = lazy(() => import("./screens/Logs/LiveLog"));
 const LogFilesPage = lazy(() => import("./screens/Logs/LogFiles"));
 const ServerPage = lazy(() => import("./screens/Logs/Server"));
 const AdminActionsPage = lazy(() => import("./screens/Logs/AdminActions"));
+
+function FeedbackDetailRoute() {
+  const { formId } = useParams();
+  return <FeedbackFormDetailPage key={formId ?? "new"} />;
+}
 
 function App() {
   // Re-render every screen when the UI language changes (t() reads it at call time).
@@ -82,6 +88,8 @@ function App() {
             </Route>
             <Route path="/announcements" element={<AnnouncementsPage />} />
             <Route path="/feedback" element={<FeedbackPage />} />
+            <Route path="/feedback/new" element={<FeedbackFormDetailPage key="new" />} />
+            <Route path="/feedback/:formId" element={<FeedbackDetailRoute />} />
             <Route path="/logs" element={<LogsLayout />}>
               <Route index element={<Navigate to="/logs/server/live" replace />} />
               <Route path="server" element={<ServerLogsLayout />}>

@@ -13,12 +13,10 @@ import { t, tr } from "./i18n";
 
 export const EMPTY_FEEDBACK_STATE: MyFeedbackState = {
   is_visible: false,
+  has_any_visible_form: false,
   can_access_section: false,
-  can_submit: false,
-  submission_status: "hidden",
   past_submission_count: 0,
-  form: null,
-  questions: [],
+  forms: [],
 };
 
 export interface SubmitFeedbackResult {
@@ -34,8 +32,21 @@ export interface UploadedFeedbackFile {
   size_bytes: number;
 }
 
+function extractErrorMessage(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  if (
+    typeof err === "object" &&
+    err !== null &&
+    "message" in err &&
+    typeof (err as { message?: unknown }).message === "string"
+  ) {
+    return (err as { message: string }).message;
+  }
+  return "";
+}
+
 export function friendlyFeedbackWebError(err: unknown): string {
-  const msg = err instanceof Error ? err.message : String(err ?? "");
+  const msg = extractErrorMessage(err);
   if (msg.includes("feedback_unavailable") || msg.includes("feedback_no_questions")) {
     return t("Feedback is currently unavailable or no longer applies to your account. Please refresh the page.");
   }
@@ -91,10 +102,12 @@ export async function fetchMyFeedbackState(): Promise<MyFeedbackState> {
 }
 
 export async function submitUserFeedback(
+  formId: number,
   submissionKey: string,
   answers: Record<string, FeedbackAnswerInput>,
 ): Promise<SubmitFeedbackResult> {
   const { data, error } = await supabase.rpc("submit_feedback", {
+    p_form_id: formId,
     p_submission_key: submissionKey,
     p_answers: answers,
   });
@@ -155,7 +168,7 @@ export async function listMyFeedbackSubmissions(): Promise<FeedbackSubmissionSum
   const { data, error } = await supabase
     .from("feedback_submissions")
     .select(
-      "id, user_id, submitter_email, submitter_name, customer_context, form_snapshot, answer_count, question_count, created_at",
+      "id, form_id, user_id, submitter_email, submitter_name, customer_context, form_snapshot, answer_count, question_count, created_at",
     )
     .order("created_at", { ascending: false })
     .order("id", { ascending: false });

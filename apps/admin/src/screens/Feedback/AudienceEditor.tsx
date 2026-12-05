@@ -37,6 +37,7 @@ interface AudienceEditorProps {
   segments: FeedbackSegmentTarget[];
   emails: string[];
   hasError?: boolean;
+  hintText?: string;
   onChange: (patch: {
     audience_mode?: FeedbackAudienceMode;
     audience_plans?: FeedbackPlanTarget[];
@@ -65,6 +66,7 @@ export function AudienceEditor({
   segments,
   emails,
   hasError = false,
+  hintText,
   onChange,
 }: AudienceEditorProps) {
   const [open, setOpen] = useState(mode === "targeted");
@@ -212,7 +214,7 @@ export function AudienceEditor({
               </div>
 
               <p className="text-micro text-fg-subtle">
-                {t("Users see this question if their account matches any selected plan, segment, or email above.")}
+                {hintText ?? t("Users see this question if their account matches any selected plan, segment, or email above.")}
               </p>
             </div>
           )}

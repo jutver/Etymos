@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { m } from "motion/react";
 import { CheckCircle, Clock, PaperPlaneTilt, Paperclip, Star, UploadSimple, X } from "@phosphor-icons/react";
 import {
   OTHER_TEXT_MAX_LENGTH,
@@ -28,6 +29,7 @@ import {
 import { useAppStore } from "../../lib/store";
 
 interface FeedbackFormProps {
+  formId: number;
   title: string;
   titleVi: string;
   description: string;
@@ -57,6 +59,7 @@ function makeSubmissionKey(): string {
 }
 
 export function FeedbackForm({
+  formId,
   title,
   titleVi,
   description,
@@ -202,7 +205,7 @@ export function FeedbackForm({
         setUploading(false);
       }
 
-      await submitUserFeedback(submissionKey, finalAnswers);
+      await submitUserFeedback(formId, submissionKey, finalAnswers);
       setSubmittedOk(true);
       await onSubmitted();
     } catch (err) {
@@ -217,7 +220,16 @@ export function FeedbackForm({
 
   if (submittedOk) {
     return (
-      <div className="studio-card rounded-[var(--radius-card-lg)] border border-line bg-white p-8 text-center">
+      <m.div
+        initial={{ opacity: 0, scale: 0.96, y: 8 }}
+        animate={{
+          opacity: 1,
+          scale: 1,
+          y: 0,
+          transition: { duration: 0.28, ease: [0.22, 1, 0.36, 1] },
+        }}
+        className="studio-card rounded-[var(--radius-card-lg)] border border-line bg-white p-8 text-center"
+      >
         <CheckCircle size={40} weight="fill" className="mx-auto text-success" />
         <h2 className="mt-3 text-lg font-semibold text-navy-900">
           {t("Thank you for your feedback!")}
@@ -237,13 +249,21 @@ export function FeedbackForm({
             {t("View my submissions")}
           </Button>
         </div>
-      </div>
+      </m.div>
     );
   }
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4">
-      <div className="studio-card rounded-[var(--radius-card-lg)] border border-t-4 border-line border-t-brand-500 bg-white p-6">
+      <m.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{
+          opacity: 1,
+          y: 0,
+          transition: { duration: 0.26, ease: [0.22, 1, 0.36, 1] },
+        }}
+        className="studio-card rounded-[var(--radius-card-lg)] border border-t-4 border-line border-t-brand-500 bg-white p-6"
+      >
         <h2 className="text-xl font-bold text-navy-900">{resolvedTitle}</h2>
         {resolvedDesc && (
           <p className="mt-2 whitespace-pre-line text-sm text-ink-600">{resolvedDesc}</p>
@@ -272,7 +292,7 @@ export function FeedbackForm({
         <p className="mt-3 text-xs text-ink-400">
           <span className="text-severity-high">*</span> {t("Indicates a required question")}
         </p>
-      </div>
+      </m.div>
 
       {submitError && (
         <div
@@ -283,7 +303,7 @@ export function FeedbackForm({
         </div>
       )}
 
-      {questions.map((q) => {
+      {questions.map((q, idx) => {
         const promptText = pickBilingual(q.prompt, q.prompt_vi, lang);
         const helpText = pickBilingual(q.description, q.description_vi, lang);
         const input = answers[q.id] ?? {};
@@ -292,9 +312,19 @@ export function FeedbackForm({
         const options = q.config.options ?? [];
 
         return (
-          <div
+          <m.div
             key={q.id}
             id={`fb-q-${q.id}`}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{
+              opacity: 1,
+              y: 0,
+              transition: {
+                duration: 0.26,
+                delay: Math.min(idx + 1, 6) * 0.04,
+                ease: [0.22, 1, 0.36, 1],
+              },
+            }}
             className={cn(
               "studio-card rounded-[var(--radius-card-lg)] border bg-white p-6 transition-colors",
               errCode ? "border-severity-high-line" : "border-line",
@@ -674,7 +704,7 @@ export function FeedbackForm({
                 {t(FEEDBACK_ANSWER_ERROR_MESSAGES[errCode])}
               </p>
             )}
-          </div>
+          </m.div>
         );
       })}
 
