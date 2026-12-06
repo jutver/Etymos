@@ -77,11 +77,12 @@ from recovery_email import router as recovery_email_router
 from payments import router as payments_router
 from support import router as support_router
 from admin_ops import router as admin_ops_router
+from admin_storage import router as admin_storage_router, set_document_cleanup_hook
 from local_ops_auth import cleanup_local_ops_token, init_local_ops_token
 from admin_log import record_admin_action
 import support_inbound
 import notifications
-from auth import AuthedUser, require_owner_or_admin, verify_supabase_jwt
+from auth import AuthedUser, require_owner_only, require_owner_or_admin, verify_supabase_jwt
 from storage_retry import PendingPdfUploadQueue, is_transient_storage_error, run_with_storage_retry
 from supabase_client import get_client
 from usage import credit_tier, ensure_quota_available, record_check_used, unlock_document_with_credit
@@ -373,6 +374,7 @@ app.include_router(recovery_email_router)
 app.include_router(payments_router)
 app.include_router(support_router)
 app.include_router(admin_ops_router)
+app.include_router(admin_storage_router)
 
 RATE_LIMIT_CHECK_PDF = os.getenv("RATE_LIMIT_CHECK_PDF", "10/hour")
 RATE_LIMIT_CHECK_TEXT = os.getenv("RATE_LIMIT_CHECK_TEXT", "20/hour")
@@ -450,6 +452,21 @@ _pdf_upload_queue = PendingPdfUploadQueue(
     bucket_getter=lambda: DOCUMENTS_BUCKET,
     storage_path_fn=_storage_path,
 )
+
+
+def _cleanup_local_document_files(report_id: str) -> None:
+    """Cancel any pending PDF upload retry and delete local fallback/preview files."""
+    _pdf_upload_queue.cancel(report_id, remove_pdf=True)
+    fallback_path = LOCAL_PDF_FALLBACK_DIR / f"{report_id}.pdf"
+    if fallback_path.exists():
+        try:
+            fallback_path.unlink()
+        except Exception:
+            logger.warning("Failed to remove local PDF fallback %s", fallback_path)
+    shutil.rmtree(MARKER_PREVIEW_DIR / report_id, ignore_errors=True)
+
+
+set_document_cleanup_hook(_cleanup_local_document_files)
 
 
 def _upload_pdf(user_id: str, report_id: str, local_path: Path) -> None:
@@ -1257,7 +1274,7 @@ def get_source_pdf(report_id: str, user: AuthedUser = Depends(verify_supabase_jw
     report = get_report(report_id)
     if report is None:
         raise HTTPException(status_code=404, detail="Report not found.")
-    require_owner_or_admin(report.get("user_id"), user)
+    require_owner_only(report.get("user_id"), user)
 
     owner_id = report.get("user_id")
     client = get_client()
@@ -1423,7 +1440,7 @@ def read_marker_preview(report_id: str, user: AuthedUser = Depends(verify_supaba
     report = get_report(report_id)
     if report is None:
         raise HTTPException(status_code=404, detail="Report not found.")
-    require_owner_or_admin(report.get("user_id"), user)
+    require_owner_only(report.get("user_id"), user)
 
     preview = get_marker_preview(report_id)
     if preview is None:
@@ -1436,7 +1453,7 @@ def download_marker_preview_docx(report_id: str, user: AuthedUser = Depends(veri
     report = get_report(report_id)
     if report is None:
         raise HTTPException(status_code=404, detail="Report not found.")
-    require_owner_or_admin(report.get("user_id"), user)
+    require_owner_only(report.get("user_id"), user)
 
     docx_path = has_docx_ready(report_id)
     if not docx_path or not Path(docx_path).exists():

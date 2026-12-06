@@ -984,8 +984,9 @@ export interface SupportAttachment {
   filename: string;
   content_type: string;
   size_bytes: number;
-  /** Signed, expires after ~10 minutes. */
+  /** Signed, expires after ~10 minutes. Null when the stored file was removed. */
   url: string | null;
+  file_deleted?: boolean;
 }
 
 export interface SupportTicketSummary {

@@ -49,6 +49,7 @@ export interface SupportAttachment {
   size_bytes: number;
   /** In the support-attachments bucket; see openSupportFile(). */
   path: string;
+  file_deleted_at?: string | null;
 }
 
 export interface SupportAdminMessage {
@@ -62,6 +63,7 @@ export interface SupportAdminMessage {
   sender_auth: "pass" | "fail" | "none" | null;
   sender_mismatch: boolean;
   raw_email_path: string | null;
+  raw_email_deleted_at?: string | null;
   created_at: string;
   attachments: SupportAttachment[];
 }
@@ -215,8 +217,8 @@ const ACCOUNT_COLUMNS =
   "deletion_requested_at";
 
 const MESSAGE_COLUMNS =
-  "id, author_type, body, internal, channel, sender_email, sender_auth, sender_mismatch, raw_email_path, created_at, " +
-  "author:profiles(id, email, display_name), attachments:support_attachments(id, filename, content_type, size_bytes, path)";
+  "id, author_type, body, internal, channel, sender_email, sender_auth, sender_mismatch, raw_email_path, raw_email_deleted_at, created_at, " +
+  "author:profiles(id, email, display_name), attachments:support_attachments(id, filename, content_type, size_bytes, path, file_deleted_at)";
 
 type MessageRecord = Omit<SupportAdminMessage, "author"> & { author: ProfileRef | null };
 

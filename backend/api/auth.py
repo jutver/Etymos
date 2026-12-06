@@ -225,3 +225,13 @@ def require_owner_or_admin(resource_user_id: Optional[str], user: AuthedUser) ->
         return
     if resource_user_id is None or resource_user_id != user.user_id:
         raise HTTPException(status_code=404, detail="Not found.")
+
+
+def require_owner_only(resource_user_id: Optional[str], user: AuthedUser) -> None:
+    """
+    Strict owner-only guard for user document content routes (source PDF and
+    rendered preview/docx). Even MFA-verified admins may not inspect another
+    user's document contents (014-admin-storage FR-005). Raises 404 on mismatch.
+    """
+    if resource_user_id is None or resource_user_id != user.user_id:
+        raise HTTPException(status_code=404, detail="Not found.")

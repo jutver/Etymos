@@ -285,6 +285,7 @@ export interface FeedbackSubmissionAnswer {
   question_snapshot: FeedbackQuestionSnapshot;
   answer_value: FeedbackAnswerValue;
   is_answered: boolean;
+  file_deleted_at?: string | null;
   created_at: string;
 }
 
@@ -345,6 +346,7 @@ export interface AdminFeedbackFileEntry {
   mime_type: string;
   size_bytes: number;
   storage_path: string;
+  file_deleted_at?: string | null;
   submitter_email: string;
   created_at: string;
 }

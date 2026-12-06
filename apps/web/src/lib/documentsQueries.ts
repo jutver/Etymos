@@ -50,6 +50,8 @@ interface DocumentRow {
   extraction_meta?: unknown;
   // Added by supabase/migrations/20261123000000_documents_published_paper_match.sql.
   published_paper_match?: unknown;
+  // Added by supabase/migrations/20261206000000_admin_storage_management.sql.
+  file_deleted_at?: string | null;
 }
 
 /** Lifecycle of the *analysis job*, orthogonal to `status` (which is the
@@ -270,6 +272,7 @@ export async function fetchCheckedDocument(id: string): Promise<CheckedDocument 
     publishedPaperMatch: parsePublishedPaperMatch(docRow.published_paper_match),
     unlockedTier: docRow.unlocked_tier ?? undefined,
     ...(docRow.is_sample ? { isSample: true } : {}),
+    ...(docRow.file_deleted_at ? { fileDeletedAt: docRow.file_deleted_at } : {}),
   };
 }
 

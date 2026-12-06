@@ -169,15 +169,21 @@ export function IndividualResponses({
                                       </span>
                                     )}
                                   </span>
-                                  <button
-                                    type="button"
-                                    disabled={isOpening}
-                                    onClick={() => handleOpenFile(storagePath)}
-                                    className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-control border border-border bg-surface-muted px-2.5 py-1 text-caption font-medium text-fg transition hover:bg-surface-raised disabled:opacity-60"
-                                  >
-                                    <ArrowSquareOut size={14} weight="bold" />
-                                    {isOpening ? t("Opening…") : t("Open file")}
-                                  </button>
+                                  {ans.file_deleted_at ? (
+                                    <span className="inline-flex shrink-0 items-center rounded-full bg-surface-raised px-2.5 py-0.5 text-caption text-fg-subtle">
+                                      {t("File removed")}
+                                    </span>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      disabled={isOpening}
+                                      onClick={() => handleOpenFile(storagePath)}
+                                      className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-control border border-border bg-surface-muted px-2.5 py-1 text-caption font-medium text-fg transition hover:bg-surface-raised disabled:opacity-60"
+                                    >
+                                      <ArrowSquareOut size={14} weight="bold" />
+                                      {isOpening ? t("Opening…") : t("Open file")}
+                                    </button>
+                                  )}
                                 </div>
                               ) : ans.is_answered && val ? (
                                 val

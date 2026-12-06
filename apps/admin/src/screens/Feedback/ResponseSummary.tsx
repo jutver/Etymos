@@ -186,16 +186,22 @@ function QuestionSummaryCard({ q }: { q: AdminFeedbackQuestionSummary }) {
                         })}
                       </p>
                     </div>
-                    {entry.storage_path && (
-                      <button
-                        type="button"
-                        disabled={isOpening}
-                        onClick={() => handleOpenFile(entry.storage_path)}
-                        className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-control border border-border bg-surface px-2.5 py-1.5 text-caption font-medium text-fg transition hover:bg-surface-raised disabled:opacity-60"
-                      >
-                        <ArrowSquareOut size={14} weight="bold" />
-                        {isOpening ? t("Opening…") : t("Open file")}
-                      </button>
+                    {entry.file_deleted_at ? (
+                      <span className="inline-flex shrink-0 items-center rounded-full bg-surface-raised px-2.5 py-1 text-caption text-fg-subtle">
+                        {t("File removed")}
+                      </span>
+                    ) : (
+                      entry.storage_path && (
+                        <button
+                          type="button"
+                          disabled={isOpening}
+                          onClick={() => handleOpenFile(entry.storage_path)}
+                          className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-control border border-border bg-surface px-2.5 py-1.5 text-caption font-medium text-fg transition hover:bg-surface-raised disabled:opacity-60"
+                        >
+                          <ArrowSquareOut size={14} weight="bold" />
+                          {isOpening ? t("Opening…") : t("Open file")}
+                        </button>
+                      )
                     )}
                   </li>
                 );

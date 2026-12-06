@@ -96,6 +96,7 @@ export default function DocumentsTab() {
         <span className="flex min-w-0 items-center gap-2">
           <span className="max-w-[320px] truncate">{d.title || d.file_name || d.id}</span>
           {d.is_trashed && <StatusBadge label={t("In trash")} tone="neutral" capitalize={false} />}
+          {d.file_deleted_at && <StatusBadge label={tr("File removed")} tone="neutral" capitalize={false} />}
         </span>
       ),
     },

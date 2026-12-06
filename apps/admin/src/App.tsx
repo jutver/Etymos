@@ -29,6 +29,7 @@ const FeatureFlagsPage = lazy(() => import("./screens/Config/FeatureFlags"));
 const AnnouncementsPage = lazy(() => import("./screens/Announcements"));
 const FeedbackPage = lazy(() => import("./screens/Feedback"));
 const FeedbackFormDetailPage = lazy(() => import("./screens/Feedback/FormDetailPage"));
+const StoragePage = lazy(() => import("./screens/Storage"));
 const SystemHealthPage = lazy(() => import("./screens/Config/SystemHealth"));
 const AccessPage = lazy(() => import("./screens/Waitlist/Access"));
 const PlansAndPacksPage = lazy(() => import("./screens/Pricing/PlansAndPacks"));
@@ -90,6 +91,7 @@ function App() {
             <Route path="/feedback" element={<FeedbackPage />} />
             <Route path="/feedback/new" element={<FeedbackFormDetailPage key="new" />} />
             <Route path="/feedback/:formId" element={<FeedbackDetailRoute />} />
+            <Route path="/storage" element={<StoragePage />} />
             <Route path="/logs" element={<LogsLayout />}>
               <Route index element={<Navigate to="/logs/server/live" replace />} />
               <Route path="server" element={<ServerLogsLayout />}>

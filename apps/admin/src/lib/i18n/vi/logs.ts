@@ -274,4 +274,12 @@ export const logs: Record<string, string> = {
   "Added {{count}} recipients": "Đã thêm {{count}} người nhận",
   "Removed {{count}} recipient": "Đã xóa {{count}} người nhận",
   "Removed {{count}} recipients": "Đã xóa {{count}} người nhận",
+  storage: "lưu trữ",
+  "Deleted stored files": "Đã xóa tệp lưu trữ",
+  "File deleted": "Tệp đã xóa",
+  "Original email deleted": "Email gốc đã xóa",
+  "Image deleted": "Ảnh đã xóa",
+  "Space reclaimed": "Dung lượng đã giải phóng",
+  Categories: "Danh mục",
+  "Deleted files": "Tệp đã xóa",
 };

@@ -115,12 +115,24 @@ function FileChip({ attachment, onOpen }: { attachment: SupportAttachment; onOpe
   );
 }
 
+function RemovedFileChip({ attachment }: { attachment: SupportAttachment }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-tint px-2.5 py-1 text-xs text-ink-500">
+      {isImage(attachment) ? <ImageIcon size={14} /> : <FilePdf size={14} />}
+      <span className="max-w-[12rem] truncate line-through">{attachment.filename}</span>
+      <span className="text-ink-400">· {t("File removed")}</span>
+    </span>
+  );
+}
+
 /** A message's attachments: images as thumbnails, PDFs as chips. Either
  * opens in a viewer on the page rather than at the storage link. */
 export function Attachments({ attachments, alignEnd }: { attachments: SupportAttachment[]; alignEnd?: boolean }) {
   const [open, setOpen] = useState<SupportAttachment | null>(null);
-  const images = attachments.filter(isImage);
-  const files = attachments.filter((a) => !isImage(a));
+  const removed = attachments.filter((a) => Boolean(a.file_deleted));
+  const active = attachments.filter((a) => !a.file_deleted);
+  const images = active.filter(isImage);
+  const files = active.filter((a) => !isImage(a));
 
   return (
     <>
@@ -133,11 +145,16 @@ export function Attachments({ attachments, alignEnd }: { attachments: SupportAtt
           ))}
         </ul>
       )}
-      {files.length > 0 && (
+      {(files.length > 0 || removed.length > 0) && (
         <ul className={cn("flex flex-wrap gap-2", alignEnd && "justify-end")}>
           {files.map((a) => (
             <li key={a.id}>
               <FileChip attachment={a} onOpen={() => setOpen(a)} />
+            </li>
+          ))}
+          {removed.map((a) => (
+            <li key={a.id}>
+              <RemovedFileChip attachment={a} />
             </li>
           ))}
         </ul>

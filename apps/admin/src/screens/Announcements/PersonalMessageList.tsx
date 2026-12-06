@@ -9,7 +9,7 @@ import { Switch } from "../../components/Switch";
 import { deleteAnnouncement, setAnnouncementActive } from "../../lib/configQueries";
 import { MESSAGE_STATUS_LABELS, personalMessageStatus, type PersonalMessage } from "../../lib/personalMessagesQueries";
 import { friendlyError } from "../../lib/errors";
-import { currentLocale, getLanguage, t } from "../../lib/i18n";
+import { currentLocale, getLanguage, t, tr } from "../../lib/i18n";
 import { useAdminAuth } from "../../lib/auth";
 import { AnnouncementIdBadge, useNow } from "./shared";
 
@@ -81,6 +81,9 @@ export function PersonalMessageList({
                   <StatusBadge label={MESSAGE_STATUS_LABELS[status]} tone={STATUS_TONES[status]} capitalize={false} />
                   <AnnouncementIdBadge id={a.id} />
                   {a.image_path && <ImageIcon size={15} className="text-fg-subtle" aria-label={t("Has an image")} />}
+                  {!a.image_path && a.image_deleted_at && (
+                    <StatusBadge label={tr("Image removed")} tone="neutral" capitalize={false} />
+                  )}
                   {showRecipient && recipient && (
                     m.recipient ? (
                       <Link

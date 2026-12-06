@@ -81,4 +81,6 @@ export const support: Record<string, string> = {
   "On: a new email to the support address opens a request.": "Bật: email mới gửi tới địa chỉ hỗ trợ sẽ tạo yêu cầu.",
   "Off: new emails are dropped. Replies to existing requests still arrive.": "Tắt: email mới bị bỏ qua. Phản hồi cho các yêu cầu hiện có vẫn được nhận.",
   "Not set up yet: apply the support intake migration.": "Chưa được thiết lập: hãy chạy migration support intake.",
+  "File removed": "Tệp đã xóa",
+  "Original email removed": "Email gốc đã xóa",
 };

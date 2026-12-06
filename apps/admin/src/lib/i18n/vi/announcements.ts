@@ -152,4 +152,5 @@ export const announcements: Record<string, string> = {
   "Copy ID": "Sao chép ID",
   "Copied ID": "Đã sao chép ID",
   "Copy announcement ID {{id}}": "Sao chép ID thông báo {{id}}",
+  "Image removed": "Ảnh đã xóa",
 };

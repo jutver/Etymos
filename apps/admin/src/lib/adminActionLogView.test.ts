@@ -295,4 +295,45 @@ describe("adminActionLogView", () => {
     expect(feed[1]!.actionText).toBe("future_area.custom_event");
     expect(feed[1]!.canExpand).toBe(false);
   });
+
+  it("formats storage.files_deleted entries concisely in Simple mode (EN and VI)", () => {
+    const storageEntry = entry({
+      id: 501,
+      source: "backend",
+      action: "storage.files_deleted",
+      target_table: "storage",
+      target_id: null,
+      target_user_id: "user-1",
+      summary: "3 files (2.5 MB)",
+      changes: {},
+      metadata: {
+        deleted_count: 3,
+        bytes_reclaimed: 2_621_440,
+        categories: ["documents", "support"],
+        files: [
+          { display_name: "thesis.pdf", category: "documents", size_bytes: 2_000_000 },
+          { display_name: "shot.png", category: "support", size_bytes: 621_440 },
+        ],
+        files_truncated: true,
+        omitted_file_count: 1,
+      },
+    });
+
+    setLanguage("en");
+    const enFeed = buildSimpleActionFeed([storageEntry]);
+    expect(enFeed).toHaveLength(1);
+    expect(enFeed[0]!.actionText).toBe("Deleted stored files");
+    expect(enFeed[0]!.tone).toBe("delete");
+    expect(enFeed[0]!.subjectText).toBe("3 files (2.5 MB)");
+    expect(enFeed[0]!.fieldChanges).toEqual([
+      { key: "bytes_reclaimed", label: "Space reclaimed", to: "2.5 MB", kind: "info" },
+      { key: "categories", label: "Categories", to: "Documents, Support", kind: "info" },
+      { key: "files", label: "Deleted files", from: "thesis.pdf, shot.png (+1)", kind: "removed" },
+    ]);
+
+    setLanguage("vi");
+    const viFeed = buildSimpleActionFeed([storageEntry]);
+    expect(viFeed[0]!.actionText).toBe("Đã xóa tệp lưu trữ");
+    expect(viFeed[0]!.fieldChanges[0]!.label).toBe("Dung lượng đã giải phóng");
+  });
 });

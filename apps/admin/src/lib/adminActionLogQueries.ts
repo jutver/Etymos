@@ -28,6 +28,7 @@ export const AREAS = {
   documents: { label: tr("Documents"), tables: ["documents", "document_versions"] },
   messages: { label: tr("Announcements and messages"), tables: ["announcements", "announcement_emails", "announcement_views"] },
   feedback: { label: tr("Feedback"), tables: ["feedback_form_config", "feedback_questions"] },
+  storage: { label: tr("Storage"), tables: ["storage"] },
   pricing: { label: tr("Pricing"), tables: ["plan_definitions", "plan_discounts", "discount_codes", "credit_packs"] },
   payments: { label: tr("Orders and payments"), tables: ["checkout_events", "payment_transactions"] },
   support: { label: tr("Support"), tables: ["support_tickets", "support_messages"] },
@@ -116,6 +117,7 @@ const TABLE_THINGS: Record<string, string> = {
   referral_survey_responses: tr("referral survey answer"),
   feedback_form_config: tr("feedback form"),
   feedback_questions: tr("feedback question"),
+  storage: tr("storage"),
 };
 
 const VERBS: Record<string, string> = {
@@ -131,6 +133,7 @@ const BACKEND_ACTIONS: Record<string, string> = {
   "support.ticket_updated": tr("Updated a support ticket"),
   "user.force_deleted": tr("Force-deleted an account"),
   "feedback_form_config.xlsx_import": tr("Imported feedback questions from Excel"),
+  "storage.files_deleted": tr("Deleted stored files"),
   "user_data.viewed": tr("Opened a user's document"),
   "server.log_level": tr("Changed the server log level"),
   "server.dump_threads": tr("Wrote thread stacks to the server log"),
@@ -160,7 +163,12 @@ export type ActionTone = "create" | "change" | "delete" | "neutral";
 
 export function actionTone(entry: AdminActionEntry): ActionTone {
   if (entry.action.endsWith(".insert")) return "create";
-  if (entry.action.endsWith(".delete") || entry.action === "user.force_deleted" || entry.action === "server.shutdown_api") {
+  if (
+    entry.action.endsWith(".delete") ||
+    entry.action === "user.force_deleted" ||
+    entry.action === "storage.files_deleted" ||
+    entry.action === "server.shutdown_api"
+  ) {
     return "delete";
   }
   if (entry.action.endsWith(".update") || entry.action.startsWith("support.") || entry.action.startsWith("server.")) {

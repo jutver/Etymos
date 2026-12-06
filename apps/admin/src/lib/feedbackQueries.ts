@@ -271,7 +271,7 @@ export async function getAdminSubmissionAnswers(
   const { data, error } = await supabase
     .from("feedback_submission_answers")
     .select(
-      "id, submission_id, question_id, sort_order, question_type, question_snapshot, answer_value, is_answered, created_at",
+      "id, submission_id, question_id, sort_order, question_type, question_snapshot, answer_value, is_answered, file_deleted_at, created_at",
     )
     .eq("submission_id", submissionId)
     .order("sort_order", { ascending: true });

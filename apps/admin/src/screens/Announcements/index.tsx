@@ -280,6 +280,9 @@ function GlobalAnnouncements() {
                       <AnnouncementIdBadge id={a.id} />
                       {a.kind === "banner" && a.countdown_to && <Timer size={15} className="text-fg-subtle" aria-label={t("Has a countdown")} />}
                       {a.kind === "popup" && a.image_path && <ImageIcon size={15} className="text-fg-subtle" aria-label={t("Has an image")} />}
+                      {a.kind === "popup" && !a.image_path && a.image_deleted_at && (
+                        <StatusBadge label={tr("Image removed")} tone="neutral" capitalize={false} />
+                      )}
                     </div>
                     <p className="mt-1.5 flex items-center gap-1.5 text-body text-fg">
                       {Icon && <Icon size={15} weight="fill" className="shrink-0 text-fg-muted" />}

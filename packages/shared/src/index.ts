@@ -6,3 +6,4 @@ export * from "./session";
 export * from "./announcements";
 export * from "./feedback";
 export * from "./feedbackXlsx";
+export * from "./storage";

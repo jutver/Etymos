@@ -1,6 +1,7 @@
 // Read-time projection and human formatting for Logs > Admin actions.
 // Keeps Simple mode concise and noise-free without modifying immutable rows in
 // public.admin_action_log (Debug mode still renders raw ungrouped entries).
+import { formatStorageBytes } from "@etymos/shared";
 import { actionTone, describeAction, type ActionTone, type AdminActionEntry } from "./adminActionLogQueries";
 import { currentLocale, t, tn, tr } from "./i18n";
 import { billingCycleLabel, planLabel } from "./plans";
@@ -108,6 +109,20 @@ const FIELD_LABELS: Record<string, string> = {
   form_id: tr("Feedback form"),
   question_count: tr("Questions"),
   import_mode: tr("Import mode"),
+  file_deleted_at: tr("File deleted"),
+  raw_email_deleted_at: tr("Original email deleted"),
+  image_deleted_at: tr("Image deleted"),
+  bytes_reclaimed: tr("Space reclaimed"),
+  categories: tr("Categories"),
+  files: tr("Deleted files"),
+};
+
+const STORAGE_CATEGORY_LABELS: Record<string, string> = {
+  documents: tr("Documents"),
+  verification: tr("Verification"),
+  support: tr("Support"),
+  feedback: tr("Feedback"),
+  announcements: tr("Announcements"),
 };
 
 const KIND_VALUE_LABELS: Record<string, string> = {
@@ -265,7 +280,59 @@ function subjectForEntry(entry: AdminActionEntry): string | null {
   return null;
 }
 
+function buildStorageDeleteChanges(entry: AdminActionEntry): SimpleFieldChange[] {
+  const meta = entry.metadata ?? {};
+  const out: SimpleFieldChange[] = [];
+  const bytes = typeof meta.bytes_reclaimed === "number" ? meta.bytes_reclaimed : null;
+  if (bytes !== null) {
+    out.push({
+      key: "bytes_reclaimed",
+      label: formatHumanFieldLabel("bytes_reclaimed"),
+      to: formatStorageBytes(bytes),
+      kind: "info",
+    });
+  }
+  if (Array.isArray(meta.categories) && meta.categories.length > 0) {
+    const labels = meta.categories
+      .filter((c): c is string => typeof c === "string" && c.length > 0)
+      .map((c) => (STORAGE_CATEGORY_LABELS[c] ? t(STORAGE_CATEGORY_LABELS[c]) : c));
+    if (labels.length > 0) {
+      out.push({
+        key: "categories",
+        label: formatHumanFieldLabel("categories"),
+        to: labels.join(", "),
+        kind: "info",
+      });
+    }
+  }
+  if (Array.isArray(meta.files) && meta.files.length > 0) {
+    const names = meta.files
+      .map((f) => {
+        if (f && typeof f === "object" && "display_name" in f && typeof f.display_name === "string") {
+          return f.display_name;
+        }
+        return null;
+      })
+      .filter((n): n is string => Boolean(n));
+    const omitted = typeof meta.omitted_file_count === "number" && meta.omitted_file_count > 0 ? meta.omitted_file_count : 0;
+    if (names.length > 0) {
+      const shown = names.slice(0, 5);
+      const extra = Math.max(0, names.length - shown.length) + omitted;
+      out.push({
+        key: "files",
+        label: formatHumanFieldLabel("files"),
+        from: extra > 0 ? `${shown.join(", ")} (+${extra})` : shown.join(", "),
+        kind: "removed",
+      });
+    }
+  }
+  return out;
+}
+
 function buildFieldChangesForEntry(entry: AdminActionEntry): SimpleFieldChange[] {
+  if (entry.action === "storage.files_deleted") {
+    return buildStorageDeleteChanges(entry);
+  }
   const out: SimpleFieldChange[] = [];
   for (const [key, change] of Object.entries(entry.changes)) {
     if (IGNORED_SIMPLE_FIELDS.has(key)) continue;

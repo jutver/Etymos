@@ -464,11 +464,16 @@ function MessageItem({ message: m, requester }: { message: SupportAdminMessage; 
           </span>
         )}
         <span className="text-fg-subtle">{when(m.created_at)}</span>
-        {m.raw_email_path && (
-          <FileButton path={m.raw_email_path} className="text-accent hover:underline">
-            {t("Original email")}
-          </FileButton>
-        )}
+        {m.raw_email_path &&
+          (m.raw_email_deleted_at ? (
+            <span className="rounded-full bg-surface-raised px-2 py-0.5 text-micro text-fg-subtle">
+              {t("Original email removed")}
+            </span>
+          ) : (
+            <FileButton path={m.raw_email_path} className="text-accent hover:underline">
+              {t("Original email")}
+            </FileButton>
+          ))}
       </div>
       {(m.sender_mismatch || m.sender_auth === "fail") && (
         <p className="mt-2 flex items-start gap-1.5 text-caption font-medium text-destructive">
@@ -483,14 +488,22 @@ function MessageItem({ message: m, requester }: { message: SupportAdminMessage; 
         <ul className="mt-3 flex flex-wrap gap-2">
           {m.attachments.map((a) => (
             <li key={a.id}>
-              <FileButton
-                path={a.path}
-                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-caption text-fg-muted hover:text-fg"
-              >
-                {a.content_type === "application/pdf" ? <FilePdf size={13} /> : <ImageIcon size={13} />}
-                <span className="max-w-[14rem] truncate">{a.filename}</span>
-                <span className="text-fg-subtle">{size(a.size_bytes)}</span>
-              </FileButton>
+              {a.file_deleted_at ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-muted px-2.5 py-1 text-caption text-fg-subtle">
+                  {a.content_type === "application/pdf" ? <FilePdf size={13} /> : <ImageIcon size={13} />}
+                  <span className="max-w-[14rem] truncate line-through">{a.filename}</span>
+                  <span>· {t("File removed")}</span>
+                </span>
+              ) : (
+                <FileButton
+                  path={a.path}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-caption text-fg-muted hover:text-fg"
+                >
+                  {a.content_type === "application/pdf" ? <FilePdf size={13} /> : <ImageIcon size={13} />}
+                  <span className="max-w-[14rem] truncate">{a.filename}</span>
+                  <span className="text-fg-subtle">{size(a.size_bytes)}</span>
+                </FileButton>
+              )}
             </li>
           ))}
         </ul>

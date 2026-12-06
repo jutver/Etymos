@@ -17,6 +17,7 @@ export interface UserDocument {
   /** Re-checks after the upload (document_checks rows other than the upload). */
   rechecks: number;
   is_trashed: boolean;
+  file_deleted_at?: string | null;
   uploaded_at: string;
 }
 
@@ -41,7 +42,7 @@ export async function listUserDocuments(userId: string): Promise<UserDocument[]>
     .select(
       // Named foreign key: documents.current_check_id also links the two
       // tables, and PostgREST refuses an ambiguous embed (PGRST201).
-      "id, title, file_name, language, word_count, status, similarity_score, ai_score:ai_detection->overall_score, is_trashed, uploaded_at, document_checks!document_checks_document_id_fkey(kind)",
+      "id, title, file_name, language, word_count, status, similarity_score, ai_score:ai_detection->overall_score, is_trashed, file_deleted_at, uploaded_at, document_checks!document_checks_document_id_fkey(kind)",
     )
     .eq("user_id", userId)
     .order("uploaded_at", { ascending: false })

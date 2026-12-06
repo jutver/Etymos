@@ -198,7 +198,8 @@ export default function ReportPage() {
   const { user } = useAuth();
   const userId = user?.id ?? null;
   const docFileName = doc?.fileName ?? "";
-  const hasCachedPdfUrl = Boolean(cachedDoc?.pdfUrl);
+  const docFileDeleted = Boolean(doc?.fileDeletedAt);
+  const hasCachedPdfUrl = Boolean(cachedDoc?.pdfUrl) && !docFileDeleted;
   // A .docx has a PDF there only when the server could render one (backend
   // docx_to_pdf.py, needs LibreOffice). Without it the document simply has
   // no Original view - not an error.
@@ -214,7 +215,7 @@ export default function ReportPage() {
 
   const fetchSignedPdfUrl = useCallback(
     (opts?: { clearExisting?: boolean }): Promise<boolean> => {
-      if (!id || hasCachedPdfUrl || !docFileName || !userId) {
+      if (!id || hasCachedPdfUrl || docFileDeleted || !docFileName || !userId) {
         return Promise.resolve(false);
       }
       if (signedPdfInFlightRef.current) {
@@ -269,12 +270,23 @@ export default function ReportPage() {
       signedPdfInFlightRef.current = promise;
       return promise;
     },
-    [id, hasCachedPdfUrl, docFileName, userId, isDocx],
+    [id, hasCachedPdfUrl, docFileDeleted, docFileName, userId, isDocx],
   );
 
   useEffect(() => {
     setHadSignedPdf(false);
     signedPdfExpiresAtRef.current = null;
+
+    if (docFileDeleted) {
+      signedPdfReqGenRef.current += 1;
+      signedPdfInFlightRef.current = null;
+      setSignedPdfUrl(null);
+      setSignedPdfLoading(false);
+      setPdfFetchError(
+        tr("The original file is no longer available in storage. Your report, scores, and passages remain intact."),
+      );
+      return;
+    }
 
     // A fresh check of a PDF already has the file in memory (pdfUrl); a fresh
     // .docx check doesn't, but its rendering may be in Storage by now.
@@ -293,14 +305,14 @@ export default function ReportPage() {
       signedPdfReqGenRef.current += 1;
       signedPdfInFlightRef.current = null;
     };
-  }, [id, hasCachedPdfUrl, docFileName, userId, fetchSignedPdfUrl]);
+  }, [id, hasCachedPdfUrl, docFileDeleted, docFileName, userId, fetchSignedPdfUrl]);
 
   const handleRefreshPdfUrl = useCallback(
-    () => (hasCachedPdfUrl ? Promise.resolve(false) : fetchSignedPdfUrl({ clearExisting: true })),
-    [hasCachedPdfUrl, fetchSignedPdfUrl],
+    () => (hasCachedPdfUrl || docFileDeleted ? Promise.resolve(false) : fetchSignedPdfUrl({ clearExisting: true })),
+    [hasCachedPdfUrl, docFileDeleted, fetchSignedPdfUrl],
   );
 
-  const effectivePdfUrl = cachedDoc?.pdfUrl || signedPdfUrl || undefined;
+  const effectivePdfUrl = docFileDeleted ? undefined : (cachedDoc?.pdfUrl || signedPdfUrl || undefined);
 
   // The splash (shown by AppShell on entering a report) stays up until the
   // document is here and, in the Original view, its PDF has drawn — capped,
@@ -1339,7 +1351,7 @@ export default function ReportPage() {
                   pdfUrl={effectivePdfUrl ?? ""}
                   unavailableMessage={tl(pdfFetchError) ?? undefined}
                   isLoadingUrl={signedPdfLoading && !effectivePdfUrl}
-                  onRefreshUrl={!hasCachedPdfUrl ? handleRefreshPdfUrl : undefined}
+                  onRefreshUrl={!hasCachedPdfUrl && !docFileDeleted ? handleRefreshPdfUrl : undefined}
                   matches={visibleMatches}
                   colorIndexByMatch={colorIndexByMatch}
                   showHighlights={showSourceHighlights}

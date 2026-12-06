@@ -316,4 +316,6 @@ export const report: Record<string, string> = {
   "Paraphrased": "Diễn đạt lại",
   "Originality & overlap reflect the sources scanned for this report. Quotes, references, and common academic phrasing may still appear as matches.":
     "Mức độ nguyên bản và trùng lặp phản ánh các nguồn đã quét cho báo cáo này. Trích dẫn, tài liệu tham khảo và cách diễn đạt học thuật phổ biến vẫn có thể xuất hiện trong kết quả trùng khớp.",
+  "The original file is no longer available in storage. Your report, scores, and passages remain intact.":
+    "Tệp gốc không còn trong bộ nhớ lưu trữ. Báo cáo, điểm số và các đoạn văn của bạn vẫn được giữ nguyên.",
 };

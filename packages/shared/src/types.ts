@@ -376,6 +376,8 @@ export interface CheckedDocument {
   extractionMeta?: ExtractionMeta;
   /** Report-level notice when the uploaded document itself appears to be an already published paper. */
   publishedPaperMatch?: PublishedPaperMatch;
+  /** Timestamp when the stored binary PDF was removed from Storage (file-only deletion); report data stays intact. */
+  fileDeletedAt?: string | null;
 }
 
 export type DocStatus = "clean" | "low" | "moderate" | "high";

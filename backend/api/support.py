@@ -683,12 +683,22 @@ def close_stale_resolved(client, now: Optional[datetime] = None) -> int:
 
 
 def _public_attachment(client, a: dict) -> dict:
+    if a.get("file_deleted_at"):
+        return {
+            "id": a["id"],
+            "filename": a["filename"],
+            "content_type": a["content_type"],
+            "size_bytes": a["size_bytes"],
+            "url": None,
+            "file_deleted": True,
+        }
     return {
         "id": a["id"],
         "filename": a["filename"],
         "content_type": a["content_type"],
         "size_bytes": a["size_bytes"],
         "url": _signed_url(client, a["path"]),
+        "file_deleted": False,
     }
 
 

@@ -76,4 +76,5 @@ export const support: Record<string, string> = {
   "Your message is too long (10,000 characters at most).": "Nội dung quá dài (tối đa 10.000 ký tự).",
   "Your name": "Tên của bạn",
   "Your reply": "Trả lời của bạn",
+  "File removed": "Tệp đã xóa",
 };

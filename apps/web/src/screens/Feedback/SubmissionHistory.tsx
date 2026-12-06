@@ -272,15 +272,21 @@ export function SubmissionHistory({ refreshSignal }: { refreshSignal: number }) 
                                     </span>
                                   )}
                                 </span>
-                                <button
-                                  type="button"
-                                  disabled={isOpening}
-                                  onClick={() => handleOpenFile(storagePath)}
-                                  className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[var(--radius-input)] border border-line bg-surface-tint px-2.5 py-1 text-xs font-medium text-navy-900 transition hover:bg-surface-muted disabled:opacity-60"
-                                >
-                                  <ArrowSquareOut size={13} weight="bold" />
-                                  {isOpening ? t("Opening…") : t("Open file")}
-                                </button>
+                                {ans.file_deleted_at ? (
+                                  <span className="inline-flex shrink-0 items-center rounded-full bg-surface-muted px-2.5 py-0.5 text-xs text-ink-500">
+                                    {t("File removed")}
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={isOpening}
+                                    onClick={() => handleOpenFile(storagePath)}
+                                    className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[var(--radius-input)] border border-line bg-surface-tint px-2.5 py-1 text-xs font-medium text-navy-900 transition hover:bg-surface-muted disabled:opacity-60"
+                                  >
+                                    <ArrowSquareOut size={13} weight="bold" />
+                                    {isOpening ? t("Opening…") : t("Open file")}
+                                  </button>
+                                )}
                               </div>
                             ) : ans.is_answered && displayVal ? (
                               displayVal

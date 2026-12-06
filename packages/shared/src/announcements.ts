@@ -49,6 +49,9 @@ export interface Announcement {
   countdown_to: string | null;
   /** Popup only: object path in the public `announcement-images` bucket. */
   image_path: string | null;
+  /** Set when the stored image binary was removed from Storage (file-only deletion). */
+  image_deleted_at?: string | null;
+  image_deleted_by?: string | null;
   is_active: boolean;
   audience: AnnouncementAudience;
   /** Plan ids ("free", "student", "professional") when audience is "plans", else null. */
